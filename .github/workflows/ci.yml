@@ -116,6 +116,16 @@ jobs:
           verifier "tous les versements" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/versements)"
           verifier "versements d'epargne" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$API/api/versements?raison=epargne")"
           verifier "versements en attente" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/versements/en-attente)"
+          # Postes du bureau : changer le mot de passe ou l'identifiant exige le mot de passe actuel
+          # (les comptes partages avaient ete bloques par un changement anonyme pendant la campagne).
+          # Les postes viennent de la migration V16 : a adapter quand les donnees seront sorties du depot (F1-06).
+          poste=$(curl -s $API/api/postes | jq -c '.[0] | {id, intitule, description, login, membre: {id: .membre.id}}')
+          poste_id=$(echo "$poste" | jq -r '.id')
+          maj_poste() { curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' -d "$(echo "$poste" | jq -c ". + $1")" "$API/api/postes/$poste_id"; }
+          verifier "poste : nouveau mot de passe sans l'ancien refuse" 400 "$(maj_poste '{"motDePasse":"nouveau-ci-123"}')"
+          verifier "poste : ancien mot de passe faux refuse" 400 "$(maj_poste '{"motDePasse":"nouveau-ci-123","ancienMotDePasse":"faux"}')"
+          verifier "poste : identifiant change sans mot de passe refuse" 400 "$(maj_poste '{"login":"autre@ci.test"}')"
+          verifier "poste : description modifiable seule" 200 "$(maj_poste '{"description":"Poste verifie par la CI"}')"
           { echo "## Tests de fumee"; echo; cat fumee.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$echecs" -eq 0 ] || { echo "::error::$echecs verification(s) en echec"; exit 1; }
 

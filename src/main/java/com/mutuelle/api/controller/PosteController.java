@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.entity.IntitulePoste;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.entity.Poste;
@@ -44,10 +45,12 @@ public class PosteController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Poste> updatePoste(@PathVariable String id, @Valid @RequestBody Poste poste) {
+    public ResponseEntity<?> updatePoste(@PathVariable String id, @Valid @RequestBody Poste poste) {
         try {
             Poste updated = posteService.updatePoste(id, poste);
             return ResponseEntity.ok(updated);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(new LoginResponse(false, e.getMessage(), null));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }
