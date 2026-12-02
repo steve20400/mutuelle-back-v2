@@ -50,7 +50,19 @@ public class PosteService {
     public Poste updatePoste(String id, Poste updated) {
         Poste existing = posteRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Poste avec l'id " + id + " n'existe pas"));
-        
+
+        // Les comptes du bureau sont partagés : sans cette vérification, n'importe qui
+        // pouvait changer leur mot de passe ou leur identifiant et en bloquer l'accès.
+        boolean changeMotDePasse = updated.getMotDePasse() != null && !updated.getMotDePasse().trim().isEmpty();
+        boolean changeLogin = updated.getLogin() != null && !updated.getLogin().equalsIgnoreCase(existing.getLogin());
+        if (changeMotDePasse || changeLogin) {
+            String ancien = updated.getAncienMotDePasse();
+            if (ancien == null || ancien.isBlank() || !passwordService.matches(ancien, existing.getMotDePasse())) {
+                throw new IllegalStateException(
+                        "Le mot de passe actuel du poste est obligatoire, et doit être correct, pour changer son mot de passe ou son identifiant.");
+            }
+        }
+
         existing.setIntitule(updated.getIntitule());
         existing.setDescription(updated.getDescription());
         existing.setLogin(updated.getLogin());

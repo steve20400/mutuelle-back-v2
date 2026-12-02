@@ -44,6 +44,14 @@ public class Poste {
     @Column(name = "mot_de_passe", nullable = false)
     private String motDePasse;
 
+    /**
+     * Mot de passe actuel, exigé pour changer le mot de passe ou l'identifiant du poste.
+     * Lu dans la requête, jamais renvoyé ni enregistré.
+     */
+    @Transient
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private String ancienMotDePasse;
+
     @CreationTimestamp
     @Column(name = "date_creation", nullable = false, updatable = false)
     private LocalDateTime dateCreation;
