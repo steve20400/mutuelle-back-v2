@@ -1,29 +1,42 @@
 name: Garder le backend eveille
 
 # Pendant la campagne de tests, l'offre gratuite de Render endort le service
-# apres 15 minutes sans requete, et le premier appel des testeurs echoue alors
-# souvent avec "Impossible de joindre le serveur". Ce workflow appelle
-# /api/hello toutes les 5 minutes (GitHub retarde parfois les taches planifiees
-# de plusieurs minutes, d'ou un intervalle inferieur aux 15 minutes de Render).
+# apres 15 minutes sans requete ; son reveil depasse parfois deux minutes et les
+# testeurs voient « Impossible de joindre le serveur ».
+#
+# Premiere version : un appel toutes les 5 minutes. GitHub ne garantit pas les
+# horaires planifies : en une semaine, il ne l'a lance que 17 fois. Cette version
+# lance donc une execution longue (5 h 50) qui appelle /api/hello toutes les
+# 4 minutes, planifiee chaque heure. Le groupe de concurrence garde au plus une
+# execution active et une en attente : des qu'une execution se termine, la
+# suivante prend le relais, meme si GitHub retarde les declenchements.
 #
 # A supprimer (ou desactiver dans l'onglet Actions) a la fin de la campagne :
-# un service eveille en permanence consomme environ 720 des 750 heures
+# un service eveille en permanence consomme environ 744 des 750 heures
 # gratuites mensuelles partagees par tous les services gratuits du compte Render.
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "7 * * * *"
+
+concurrency:
+  group: garder-eveille
+  cancel-in-progress: false
 
 jobs:
-  appel:
+  appels:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 355
     steps:
-      - name: Appeler /api/hello
+      - name: Appeler /api/hello toutes les 4 minutes pendant 5 h 50
         run: |
-          resultat=$(curl -s -o /dev/null --max-time 150 --retry 2 --retry-delay 10 \
-            -w '%{http_code} en %{time_total} s' \
-            https://mutuelle-back-v2.onrender.com/api/hello || echo "echec")
-          echo "Reponse : $resultat"
-          echo "Appel de /api/hello : $resultat" >> "$GITHUB_STEP_SUMMARY"
+          fin=$(( $(date +%s) + 350 * 60 ))
+          ok=0; ko=0
+          while [ "$(date +%s)" -lt "$fin" ]; do
+            code=$(curl -s -o /dev/null --max-time 150 -w '%{http_code}' \
+              https://mutuelle-back-v2.onrender.com/api/hello || echo 000)
+            if [ "$code" = "200" ]; then ok=$((ok + 1)); else ko=$((ko + 1)); echo "$(date -u +%H:%M) : reponse $code"; fi
+            sleep 240
+          done
+          echo "Appels reussis : $ok, en echec : $ko" | tee -a "$GITHUB_STEP_SUMMARY"
