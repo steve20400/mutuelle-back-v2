@@ -78,6 +78,9 @@ jobs:
             fi
             if ! kill -0 "$(cat app.pid)" 2>/dev/null; then
               echo "resultat=processus_mort" >> "$GITHUB_OUTPUT"
+              # La cause remonte dans une annotation, lisible sans ouvrir le journal complet
+              cause=$(grep -E "Caused by|APPLICATION FAILED|Exception|Error" demarrage.log | grep -v "^[[:space:]]*at " | tail -6 | cut -c1-280 | tr '\n' ' ')
+              echo "::error title=Cause du demarrage::$cause"
               echo "::error::Le processus Java s'est arrete avant de repondre"
               exit 1
             fi
