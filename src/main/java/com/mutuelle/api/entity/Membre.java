@@ -99,6 +99,15 @@ public class Membre {
     @Column(name = "date_derniere_connexion", nullable = false)
     private LocalDateTime dateDerniereConnexion;
 
+    /**
+     * Solidarité soldée quand il ne reste rien à verser (F1-01). Déduite de la dette au lieu
+     * d'être lue dans la colonne : un drapeau resté à faux avec une dette nulle bloquait les
+     * prêts et les aides sans que le membre puisse rien verser.
+     */
+    public Boolean getSolidaritePayee() {
+        return detteSolidarite == null || detteSolidarite.signum() <= 0;
+    }
+
     @PrePersist
     @PreUpdate
     public void mettreAJourEtat() {

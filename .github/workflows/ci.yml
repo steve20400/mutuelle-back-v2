@@ -78,6 +78,9 @@ jobs:
             fi
             if ! kill -0 "$(cat app.pid)" 2>/dev/null; then
               echo "resultat=processus_mort" >> "$GITHUB_OUTPUT"
+              # La cause remonte dans une annotation, lisible sans ouvrir le journal complet
+              cause=$(grep -E "Caused by|APPLICATION FAILED|Exception|Error" demarrage.log | grep -v "^[[:space:]]*at " | tail -6 | cut -c1-280 | tr '\n' ' ')
+              echo "::error title=Cause du demarrage::$cause"
               echo "::error::Le processus Java s'est arrete avant de repondre"
               exit 1
             fi
@@ -116,6 +119,12 @@ jobs:
           verifier "tous les versements" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/versements)"
           verifier "versements d'epargne" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$API/api/versements?raison=epargne")"
           verifier "versements en attente" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/versements/en-attente)"
+          # F1-01 : une dette de solidarite nulle vaut solidarite soldee, meme si l'ancienne colonne
+          # dit le contraire (cas qui bloquait les prets apres un versement complet)
+          mysql -h 127.0.0.1 -u mutuelle_ci -pmutuelle_ci mutuelle_ci \
+            -e "UPDATE membres SET dette_solidarite = 0, solidarite_payee = 0 WHERE couriel = 'fumee@ci.test'"
+          verifier "solidarite soldee quand la dette est nulle" "true" "$(curl -s $API/api/membres/$id | jq -r '.solidaritePayee')"
+          verifier "pret : plus de refus pour la solidarite" "0" "$(curl -s $API/api/membres/$id/eligible-pret | jq -r '.message' | grep -ci solidarit)"
           # Postes du bureau : changer le mot de passe ou l'identifiant exige le mot de passe actuel
           # (les comptes partages avaient ete bloques par un changement anonyme pendant la campagne).
           # Les postes viennent de la migration V16 : a adapter quand les donnees seront sorties du depot (F1-06).
