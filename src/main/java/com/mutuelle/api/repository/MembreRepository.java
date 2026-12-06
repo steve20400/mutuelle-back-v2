@@ -36,7 +36,7 @@ public interface MembreRepository extends JpaRepository<Membre, String> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
             UPDATE Membre m SET
-                m.solidaritePayee = CASE WHEN m.detteSolidarite > 0 THEN false ELSE m.solidaritePayee END,
+                m.solidaritePayee = CASE WHEN m.detteSolidarite > 0 THEN false ELSE true END,
                 m.inscriptionPayee = CASE WHEN m.detteInscription > 0 THEN false ELSE m.inscriptionPayee END,
                 m.etat = CASE
                     WHEN m.detteSolidarite >= 250000 THEN 'Inactif'

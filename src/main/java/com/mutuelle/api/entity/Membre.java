@@ -101,6 +101,15 @@ public class Membre {
 
     @PrePersist
     @PreUpdate
+    /**
+     * Solidarité soldée quand il ne reste rien à verser (F1-01). Déduite de la dette au lieu
+     * d'être lue dans la colonne : un drapeau resté à faux avec une dette nulle bloquait les
+     * prêts et les aides sans que le membre puisse rien verser.
+     */
+    public Boolean getSolidaritePayee() {
+        return detteSolidarite == null || detteSolidarite.signum() <= 0;
+    }
+
     public void mettreAJourEtat() {
         BigDecimal dette = this.detteSolidarite;
         if (dette == null) {
