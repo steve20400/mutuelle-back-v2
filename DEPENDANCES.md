@@ -1,4 +1,4 @@
-# Dépendances de l'API Mutuelle — version 1.2.0
+# Dépendances de l'API Mutuelle — version 1.3.0
 
 Ce fichier recense tout ce dont le back-end a besoin, avec les versions exactes.
 Aucune dépendance n'est stockée dans le dépôt : Maven les télécharge à la compilation
@@ -27,7 +27,7 @@ compatibles entre elles. Elles ont été relevées dans `spring-boot-dependencie
 | `eclipse-temurin` | `21-jre-jammy` | exécution de l'API (Java 21, Ubuntu 22.04) |
 | `mysql` | `8.4` | base de données, même version majeure que la production (Aiven) |
 | `adminer` | `6.3.2` | consultation de la base dans le navigateur (développement) |
-| `mutuelle-api` | `1.2.0` | image de l'API construite par `docker compose build` |
+| `mutuelle-api` | `1.3.0` | image de l'API construite par `docker compose build` |
 
 ## 3. Bibliothèques de l'application (`pom.xml`)
 
