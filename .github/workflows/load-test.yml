@@ -12,20 +12,20 @@ on:
   push:
     branches: [main]
     paths:
-      - "charge/**"
-      - ".github/workflows/charge.yml"
+      - "load-test/**"
+      - ".github/workflows/load-test.yml"
 
 jobs:
-  charge:
+  load-test:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         config:
-          - { nom: "1cpu-1go", cpus: "1", memoire: "1g" }
-          - { nom: "2cpu-2go", cpus: "2", memoire: "2g" }
-          - { nom: "2cpu-4go", cpus: "2", memoire: "4g" }
+          - { name: "1cpu-1go", cpus: "1", memory: "1g" }
+          - { name: "2cpu-2go", cpus: "2", memory: "2g" }
+          - { name: "2cpu-4go", cpus: "2", memory: "4g" }
 
     services:
       mysql:
@@ -53,17 +53,17 @@ jobs:
       - name: Demarrer l'API avec des ressources limitees
         id: api
         run: |
-          debut=$(date +%s)
+          started=$(date +%s)
           docker run -d --name api --network host \
-            --cpus "${{ matrix.config.cpus }}" --memory "${{ matrix.config.memoire }}" \
+            --cpus "${{ matrix.config.cpus }}" --memory "${{ matrix.config.memory }}" \
             -e DB_HOST=127.0.0.1 -e DB_PORT=3306 -e DB_NAME=mutuelle_ci \
             -e DB_USER=mutuelle_ci -e DB_PASSWORD=mutuelle_ci \
-            -e FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/donnees-de-test \
+            -e FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/test-data \
             -e JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 \
             mutuelle-back
           for i in $(seq 1 150); do
             if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/hello)" = "200" ]; then
-              echo "demarrage=$(( $(date +%s) - debut ))" >> "$GITHUB_OUTPUT"
+              echo "startup=$(( $(date +%s) - started ))" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             sleep 2
@@ -72,37 +72,37 @@ jobs:
           exit 1
 
       - name: Creer les comptes fictifs
-        run: NB_COMPTES=200 bash charge/creer_comptes.sh
+        run: ACCOUNT_COUNT=200 bash load-test/create-accounts.sh
 
       - name: Relever CPU et memoire en continu
         run: |
-          nohup bash -c 'while true; do echo "$(date +%s),$(docker stats --no-stream --format "{{.CPUPerc}},{{.MemUsage}}" api)" >> charge/stats.csv; sleep 3; done' > /dev/null 2>&1 &
+          nohup bash -c 'while true; do echo "$(date +%s),$(docker stats --no-stream --format "{{.CPUPerc}},{{.MemUsage}}" api)" >> load-test/stats.csv; sleep 3; done' > /dev/null 2>&1 &
 
       - name: Lancer k6
         run: |
-          date +%s > charge/debut_k6.txt
-          docker run --rm --network host -u "$(id -u)" -v "$PWD/charge:/charge" \
-            grafana/k6:0.49.0 run --quiet /charge/charge.js || true
+          date +%s > load-test/k6_start.txt
+          docker run --rm --network host -u "$(id -u)" -v "$PWD/load-test:/load-test" \
+            grafana/k6:0.49.0 run --quiet /load-test/load-test.js || true
 
       - name: Test de concurrence
-        run: bash charge/concurrence.sh "${{ matrix.config.nom }}"
+        run: bash load-test/concurrency.sh "${{ matrix.config.name }}"
 
       - name: Analyser les resultats
         if: always()
         env:
-          CONFIG: ${{ matrix.config.nom }}
-          DEMARRAGE: ${{ steps.api.outputs.demarrage }}
+          CONFIG: ${{ matrix.config.name }}
+          STARTUP_SECONDS: ${{ steps.api.outputs.startup }}
         run: |
-          echo "erreurs_serveur=$(docker logs api 2>&1 | grep -cE ' ERROR |Exception' || true)" > charge/journal.txt
-          echo "oom=$(docker inspect -f '{{.State.OOMKilled}}' api)" >> charge/journal.txt
-          python3 charge/analyse.py
+          echo "server_errors=$(docker logs api 2>&1 | grep -cE ' ERROR |Exception' || true)" > load-test/server_log.txt
+          echo "oom=$(docker inspect -f '{{.State.OOMKilled}}' api)" >> load-test/server_log.txt
+          python3 load-test/analyze.py
 
       - name: Conserver les mesures
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: charge-${{ matrix.config.nom }}
+          name: load-test-${{ matrix.config.name }}
           path: |
-            charge/*.csv
-            charge/*.json
-            charge/*.txt
+            load-test/*.csv
+            load-test/*.json
+            load-test/*.txt

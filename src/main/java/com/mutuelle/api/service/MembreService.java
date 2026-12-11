@@ -1,7 +1,7 @@
 package com.mutuelle.api.service;
 
 import com.mutuelle.api.dto.CreateMembreRequest;
-import com.mutuelle.api.dto.PartsRenflouement;
+import com.mutuelle.api.dto.ReplenishmentShares;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.repository.MembreRepository;
 import org.slf4j.Logger;
@@ -96,12 +96,12 @@ public class MembreService {
         // actifs à l'ouverture ; sans exercice, rien n'est dû avant la prochaine ouverture.
         // Les statuts découlent des dettes : un statut « non payé » avec 0 FCFA à payer
         // bloquait le membre devant un paiement impossible.
-        BigDecimal detteInscription = BigDecimal.ZERO;
-        BigDecimal detteSolidarite = BigDecimal.ZERO;
-        Optional<PartsRenflouement> parts = exerciceService.partsPourNouveauMembre();
-        if (parts.isPresent()) {
-            detteInscription = isInscriptionPayee ? BigDecimal.ZERO : parts.get().inscription();
-            detteSolidarite = parts.get().solidarite();
+        BigDecimal registrationDebt = BigDecimal.ZERO;
+        BigDecimal solidarityDebt = BigDecimal.ZERO;
+        Optional<ReplenishmentShares> shares = exerciceService.sharesForNewMember();
+        if (shares.isPresent()) {
+            registrationDebt = isInscriptionPayee ? BigDecimal.ZERO : shares.get().registration();
+            solidarityDebt = shares.get().solidarity();
         }
 
         Membre membre = Membre.builder()
@@ -111,10 +111,10 @@ public class MembreService {
                 .telephone(request.getTelephone())
                 .photo(request.getPhoto())
                 .compteVerifie(false)
-                .inscriptionPayee(detteInscription.signum() == 0)
-                .solidaritePayee(detteSolidarite.signum() == 0)
-                .detteInscription(detteInscription)
-                .detteSolidarite(detteSolidarite)
+                .inscriptionPayee(registrationDebt.signum() == 0)
+                .solidaritePayee(solidarityDebt.signum() == 0)
+                .detteInscription(registrationDebt)
+                .detteSolidarite(solidarityDebt)
                 .build();
 
         String clearPassword = "MonMot2Passe!";

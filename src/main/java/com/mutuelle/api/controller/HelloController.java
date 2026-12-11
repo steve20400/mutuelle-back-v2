@@ -18,7 +18,7 @@ public class HelloController {
     /** Version de pom.xml, recopiée dans application.properties à la compilation (filtrage Maven). */
     private final String version;
 
-    public HelloController(@Value("${mutuelle.version:inconnue}") String version) {
+    public HelloController(@Value("${app.version:inconnue}") String version) {
         this.version = version;
     }
 

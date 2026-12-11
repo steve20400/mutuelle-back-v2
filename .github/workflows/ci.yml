@@ -4,7 +4,7 @@ name: Build et demarrage du backend
 #   1. le projet compile avec le meme JDK que l'image Docker (Java 21),
 #   2. l'application demarre reellement sur MySQL 8.4 (meme version que la
 #      base Aiven de production) ; Flyway applique le schema (db/migration)
-#      puis les donnees de test fictives (db/donnees-de-test),
+#      puis les donnees de test fictives (db/test-data),
 #   3. l'image Docker se construit, ce qui est exactement ce que fait Render.
 # Deux autres travaux verifient la mise a jour de la production (sans les
 # fichiers de donnees reelles) et l'environnement Docker complet (installateur).
@@ -23,7 +23,7 @@ on:
   pull_request:
 
 jobs:
-  build-et-demarrage:
+  build-and-start:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -58,163 +58,163 @@ jobs:
         run: mvn -B -DskipTests package
 
       - name: Demarrer l'application sur MySQL
-        id: demarrage
+        id: startup
         env:
           DB_HOST: 127.0.0.1
           DB_PORT: 3306
           DB_NAME: mutuelle_ci
           DB_USER: mutuelle_ci
           DB_PASSWORD: mutuelle_ci
-          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/donnees-de-test
+          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/test-data
         run: |
-          java -jar target/*.jar > demarrage.log 2>&1 &
+          java -jar target/*.jar > startup.log 2>&1 &
           echo $! > app.pid
           # Pas d'actuateur dans ce projet : /api/hello sert de sonde de sante.
           echo "Attente de /api/hello pendant 300 secondes au maximum"
           for i in $(seq 1 100); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello || true)
             if [ "$code" = "200" ]; then
-              echo "resultat=demarree" >> "$GITHUB_OUTPUT"
-              echo "duree=$((i * 3))" >> "$GITHUB_OUTPUT"
+              echo "result=demarree" >> "$GITHUB_OUTPUT"
+              echo "duration=$((i * 3))" >> "$GITHUB_OUTPUT"
               echo "Application demarree apres environ $((i * 3)) secondes"
               exit 0
             fi
             if ! kill -0 "$(cat app.pid)" 2>/dev/null; then
-              echo "resultat=processus_mort" >> "$GITHUB_OUTPUT"
+              echo "result=processus_mort" >> "$GITHUB_OUTPUT"
               # La cause remonte dans une annotation, lisible sans ouvrir le journal complet
-              cause=$(grep -E "Caused by|APPLICATION FAILED|Exception|Error" demarrage.log | grep -v "^[[:space:]]*at " | tail -6 | cut -c1-280 | tr '\n' ' ')
+              cause=$(grep -E "Caused by|APPLICATION FAILED|Exception|Error" startup.log | grep -v "^[[:space:]]*at " | tail -6 | cut -c1-280 | tr '\n' ' ')
               echo "::error title=Cause du demarrage::$cause"
               echo "::error::Le processus Java s'est arrete avant de repondre"
               exit 1
             fi
             sleep 3
           done
-          echo "resultat=delai_depasse" >> "$GITHUB_OUTPUT"
+          echo "result=delai_depasse" >> "$GITHUB_OUTPUT"
           echo "::error::/api/hello n'a pas repondu 200 en 300 secondes"
           exit 1
 
       - name: Tests de fumee sur les parcours corriges
-        if: steps.demarrage.outputs.resultat == 'demarree'
+        if: steps.startup.outputs.result == 'demarree'
         run: |
           API=http://localhost:8080
-          echecs=0
-          verifier() { # libelle, code attendu, code obtenu
-            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; echecs=$((echecs + 1)); fi
-            echo "| $1 | $2 | $3 |" >> fumee.md
+          failures=0
+          check() { # libelle, code attendu, code obtenu
+            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; failures=$((failures + 1)); fi
+            echo "| $1 | $2 | $3 |" >> smoke.md
           }
-          echo "| Verification | Attendu | Obtenu |" > fumee.md
-          echo "|---|---|---|" >> fumee.md
-          version_pom=$(python3 -c "import xml.etree.ElementTree as E; print(E.parse('pom.xml').getroot().find('{http://maven.apache.org/POM/4.0.0}version').text)")
-          verifier "version publiee par /api/hello" "$version_pom" "$(curl -s $API/api/hello | jq -r '.version')"
-          # Donnees de test fictives chargees par Flyway (db/donnees-de-test)
-          verifier "membres de test charges" 10 "$(curl -s $API/api/membres | jq '[.[] | select(.couriel | endswith("@mutuelle.test"))] | length')"
-          verifier "connexion d'un membre de test" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"ernest.mballa@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre)"
-          verifier "connexion du tresorier de test" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"tresorier@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration)"
-          verifier "versements en attente de test" 2 "$(curl -s $API/api/versements/en-attente | jq 'length')"
-          membre=$(curl -s -H 'Content-Type: application/json' \
+          echo "| Verification | Attendu | Obtenu |" > smoke.md
+          echo "|---|---|---|" >> smoke.md
+          pom_version=$(python3 -c "import xml.etree.ElementTree as E; print(E.parse('pom.xml').getroot().find('{http://maven.apache.org/POM/4.0.0}version').text)")
+          check "version publiee par /api/hello" "$pom_version" "$(curl -s $API/api/hello | jq -r '.version')"
+          # Donnees de test fictives chargees par Flyway (db/test-data)
+          check "membres de test charges" 10 "$(curl -s $API/api/membres | jq '[.[] | select(.couriel | endswith("@mutuelle.test"))] | length')"
+          check "connexion d'un membre de test" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"ernest.mballa@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre)"
+          check "connexion du tresorier de test" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"tresorier@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration)"
+          check "versements en attente de test" 2 "$(curl -s $API/api/versements/en-attente | jq 'length')"
+          member=$(curl -s -H 'Content-Type: application/json' \
             -d '{"nom":"Fumee","prenom":"Test","couriel":"fumee@ci.test","telephone":"699000001"}' $API/api/membres)
-          id=$(echo "$membre" | jq -r '.id')
-          verifier "creation d'un membre" "true" "$([ -n "$id" ] && [ "$id" != null ] && echo true || echo false)"
+          id=$(echo "$member" | jq -r '.id')
+          check "creation d'un membre" "true" "$([ -n "$id" ] && [ "$id" != null ] && echo true || echo false)"
           # C1 : un membre cree pendant l'exercice en cours doit sa part d'inscription,
           # et ses statuts doivent decouler de ses dettes (plus de « non paye » a 0 FCFA)
-          dette_ins=$(echo "$membre" | jq -r '.detteInscription')
-          dette_sol=$(echo "$membre" | jq -r '.detteSolidarite')
-          verifier "dette d'inscription positive" "true" "$(awk -v d="$dette_ins" 'BEGIN{print (d > 0) ? "true" : "false"}')"
-          verifier "statut inscription coherent" "$(awk -v d="$dette_ins" 'BEGIN{print (d == 0) ? "true" : "false"}')" "$(echo "$membre" | jq -r '.inscriptionPayee')"
-          verifier "statut solidarite coherent" "$(awk -v d="$dette_sol" 'BEGIN{print (d == 0) ? "true" : "false"}')" "$(echo "$membre" | jq -r '.solidaritePayee')"
-          verifier "paiement de l'inscription" 201 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"membreId\":\"$id\",\"montant\":$dette_ins}" $API/api/versements/inscription)"
+          registration_debt=$(echo "$member" | jq -r '.detteInscription')
+          solidarity_debt=$(echo "$member" | jq -r '.detteSolidarite')
+          check "dette d'inscription positive" "true" "$(awk -v d="$registration_debt" 'BEGIN{print (d > 0) ? "true" : "false"}')"
+          check "statut inscription coherent" "$(awk -v d="$registration_debt" 'BEGIN{print (d == 0) ? "true" : "false"}')" "$(echo "$member" | jq -r '.inscriptionPayee')"
+          check "statut solidarite coherent" "$(awk -v d="$solidarity_debt" 'BEGIN{print (d == 0) ? "true" : "false"}')" "$(echo "$member" | jq -r '.solidaritePayee')"
+          check "paiement de l'inscription" 201 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"membreId\":\"$id\",\"montant\":$registration_debt}" $API/api/versements/inscription)"
           # C8 : les listes de versements repondaient 500 des qu'elles n'etaient plus vides
-          verifier "demande d'epargne" 201 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"membreId\":\"$id\",\"montant\":1000}" $API/api/versements/epargne)"
-          verifier "historique du membre" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/versements/membre/$id)"
-          verifier "tous les versements" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/versements)"
-          verifier "versements d'epargne" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$API/api/versements?raison=epargne")"
-          verifier "versements en attente" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/versements/en-attente)"
+          check "demande d'epargne" 201 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"membreId\":\"$id\",\"montant\":1000}" $API/api/versements/epargne)"
+          check "historique du membre" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/versements/membre/$id)"
+          check "tous les versements" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/versements)"
+          check "versements d'epargne" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$API/api/versements?raison=epargne")"
+          check "versements en attente" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/versements/en-attente)"
           # F1-01 : une dette de solidarite nulle vaut solidarite soldee, meme si l'ancienne colonne
           # dit le contraire (cas qui bloquait les prets apres un versement complet)
           mysql -h 127.0.0.1 -u mutuelle_ci -pmutuelle_ci mutuelle_ci \
             -e "UPDATE membres SET dette_solidarite = 0, solidarite_payee = 0 WHERE couriel = 'fumee@ci.test'"
-          verifier "solidarite soldee quand la dette est nulle" "true" "$(curl -s $API/api/membres/$id | jq -r '.solidaritePayee')"
-          verifier "pret : plus de refus pour la solidarite" "0" "$(curl -s $API/api/membres/$id/eligible-pret | jq -r '.message' | grep -ci solidarit)"
+          check "solidarite soldee quand la dette est nulle" "true" "$(curl -s $API/api/membres/$id | jq -r '.solidaritePayee')"
+          check "pret : plus de refus pour la solidarite" "0" "$(curl -s $API/api/membres/$id/eligible-pret | jq -r '.message' | grep -ci solidarit)"
           # Postes du bureau : changer le mot de passe ou l'identifiant exige le mot de passe actuel
           # (les comptes partages avaient ete bloques par un changement anonyme pendant la campagne).
-          # Les postes viennent des donnees de test fictives (db/donnees-de-test).
-          poste=$(curl -s $API/api/postes | jq -c '.[0] | {id, intitule, description, login, membre: {id: .membre.id}}')
-          poste_id=$(echo "$poste" | jq -r '.id')
-          maj_poste() { curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' -d "$(echo "$poste" | jq -c ". + $1")" "$API/api/postes/$poste_id"; }
-          verifier "poste : nouveau mot de passe sans l'ancien refuse" 400 "$(maj_poste '{"motDePasse":"nouveau-ci-123"}')"
-          verifier "poste : ancien mot de passe faux refuse" 400 "$(maj_poste '{"motDePasse":"nouveau-ci-123","ancienMotDePasse":"faux"}')"
-          verifier "poste : identifiant change sans mot de passe refuse" 400 "$(maj_poste '{"login":"autre@ci.test"}')"
-          verifier "poste : description modifiable seule" 200 "$(maj_poste '{"description":"Poste verifie par la CI"}')"
+          # Les postes viennent des donnees de test fictives (db/test-data).
+          position=$(curl -s $API/api/postes | jq -c '.[0] | {id, intitule, description, login, membre: {id: .membre.id}}')
+          position_id=$(echo "$position" | jq -r '.id')
+          update_position() { curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' -d "$(echo "$position" | jq -c ". + $1")" "$API/api/postes/$position_id"; }
+          check "poste : nouveau mot de passe sans l'ancien refuse" 400 "$(update_position '{"motDePasse":"nouveau-ci-123"}')"
+          check "poste : ancien mot de passe faux refuse" 400 "$(update_position '{"motDePasse":"nouveau-ci-123","ancienMotDePasse":"faux"}')"
+          check "poste : identifiant change sans mot de passe refuse" 400 "$(update_position '{"login":"autre@ci.test"}')"
+          check "poste : description modifiable seule" 200 "$(update_position '{"description":"Poste verifie par la CI"}')"
           # Port occupe : une seconde instance, sans port impose, doit se replier sur le suivant (8090)
           DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=mutuelle_ci DB_USER=mutuelle_ci DB_PASSWORD=mutuelle_ci \
             SERVER_PORTS=8080,8090 java -jar target/*.jar > second.log 2>&1 &
-          second=$!
-          code_second=000
+          second_pid=$!
+          second_code=000
           for i in $(seq 1 60); do
-            code_second=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8090/api/hello || true)
-            [ "$code_second" = "200" ] && break
-            kill -0 "$second" 2>/dev/null || break
+            second_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8090/api/hello || true)
+            [ "$second_code" = "200" ] && break
+            kill -0 "$second_pid" 2>/dev/null || break
             sleep 3
           done
-          verifier "8080 occupe : repli automatique sur 8090" 200 "$code_second"
-          kill "$second" 2>/dev/null || true
-          { echo "## Tests de fumee"; echo; cat fumee.md; } >> "$GITHUB_STEP_SUMMARY"
-          [ "$echecs" -eq 0 ] || { echo "::error::$echecs verification(s) en echec"; exit 1; }
+          check "8080 occupe : repli automatique sur 8090" 200 "$second_code"
+          kill "$second_pid" 2>/dev/null || true
+          { echo "## Tests de fumee"; echo; cat smoke.md; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) en echec"; exit 1; }
 
       - name: Tests de securite avec le jeton obligatoire
-        if: steps.demarrage.outputs.resultat == 'demarree'
+        if: steps.startup.outputs.result == 'demarree'
         env:
           DB_HOST: 127.0.0.1
           DB_PORT: 3306
           DB_NAME: mutuelle_ci
           DB_USER: mutuelle_ci
           DB_PASSWORD: mutuelle_ci
-          SECURITE_JWT_OBLIGATOIRE: "true"
-          SECURITE_JWT_SECRET: valeur-de-test-uniquement-pour-l-integration-continue
-          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/donnees-de-test
+          SECURITY_JWT_REQUIRED: "true"
+          SECURITY_JWT_SECRET: valeur-de-test-uniquement-pour-l-integration-continue
+          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/test-data
         run: |
           # Redemarrage de l'API avec le jeton obligatoire
           kill "$(cat app.pid)" 2>/dev/null || true
           sleep 5
-          java -jar target/*.jar > securite.log 2>&1 &
+          java -jar target/*.jar > security.log 2>&1 &
           echo $! > app.pid
           for i in $(seq 1 100); do
             [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello)" = "200" ] && break
             sleep 3
           done
           API=http://localhost:8080
-          echecs=0
-          verifier() { # libelle, attendu, obtenu
-            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; echecs=$((echecs + 1)); fi
-            echo "| $1 | $2 | $3 |" >> securite.md
+          failures=0
+          check() { # libelle, attendu, obtenu
+            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; failures=$((failures + 1)); fi
+            echo "| $1 | $2 | $3 |" >> security.md
           }
-          code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
-          echo "| Verification | Attendu | Obtenu |" > securite.md
-          echo "|---|---|---|" >> securite.md
-          verifier "liste des membres sans jeton" 401 "$(code $API/api/membres)"
-          sg=$(curl -s -H 'Content-Type: application/json' \
+          http_status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          echo "| Verification | Attendu | Obtenu |" > security.md
+          echo "|---|---|---|" >> security.md
+          check "liste des membres sans jeton" 401 "$(http_status $API/api/membres)"
+          sg_login=$(curl -s -H 'Content-Type: application/json' \
             -d '{"login":"secretaire.general@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration)
-          jeton_sg=$(echo "$sg" | jq -r '.token // empty')
-          verifier "jeton a la connexion du bureau" true "$([ -n "$jeton_sg" ] && echo true || echo false)"
-          verifier "liste des membres avec le jeton du bureau" 200 "$(code -H "Authorization: Bearer $jeton_sg" $API/api/membres)"
-          m=$(curl -s -H 'Content-Type: application/json' \
+          sg_token=$(echo "$sg_login" | jq -r '.token // empty')
+          check "jeton a la connexion du bureau" true "$([ -n "$sg_token" ] && echo true || echo false)"
+          check "liste des membres avec le jeton du bureau" 200 "$(http_status -H "Authorization: Bearer $sg_token" $API/api/membres)"
+          member_login=$(curl -s -H 'Content-Type: application/json' \
             -d '{"login":"fumee@ci.test","password":"MonMot2Passe!"}' $API/api/auth/login-membre)
-          jeton_m=$(echo "$m" | jq -r '.token // empty')
-          renouv_m=$(echo "$m" | jq -r '.refreshToken // empty')
-          id_m=$(echo "$m" | jq -r '.data.id')
-          verifier "liste des membres avec un jeton de membre" 403 "$(code -H "Authorization: Bearer $jeton_m" $API/api/membres)"
-          verifier "le membre lit sa propre fiche" 200 "$(code -H "Authorization: Bearer $jeton_m" $API/api/membres/$id_m)"
-          verifier "le membre lit son historique" 200 "$(code -H "Authorization: Bearer $jeton_m" $API/api/versements/membre/$id_m)"
-          autre=$(curl -s -H "Authorization: Bearer $jeton_sg" -H 'Content-Type: application/json' \
+          member_token=$(echo "$member_login" | jq -r '.token // empty')
+          member_refresh=$(echo "$member_login" | jq -r '.refreshToken // empty')
+          member_id=$(echo "$member_login" | jq -r '.data.id')
+          check "liste des membres avec un jeton de membre" 403 "$(http_status -H "Authorization: Bearer $member_token" $API/api/membres)"
+          check "le membre lit sa propre fiche" 200 "$(http_status -H "Authorization: Bearer $member_token" $API/api/membres/$member_id)"
+          check "le membre lit son historique" 200 "$(http_status -H "Authorization: Bearer $member_token" $API/api/versements/membre/$member_id)"
+          other_id=$(curl -s -H "Authorization: Bearer $sg_token" -H 'Content-Type: application/json' \
             -d '{"nom":"Autre","prenom":"Membre","couriel":"autre@ci.test","telephone":"699000002"}' $API/api/membres | jq -r '.id')
-          verifier "creation d'un membre par le secretaire general" true "$([ -n "$autre" ] && [ "$autre" != null ] && echo true || echo false)"
-          verifier "le membre lit la fiche d'un autre" 403 "$(code -H "Authorization: Bearer $jeton_m" $API/api/membres/$autre)"
-          verifier "creation d'un membre par un membre" 403 "$(code -X POST -H "Authorization: Bearer $jeton_m" -H 'Content-Type: application/json' -d '{"nom":"X","couriel":"x@ci.test","telephone":"699000003"}' $API/api/membres)"
-          verifier "jeton de renouvellement utilise comme acces" 401 "$(code -H "Authorization: Bearer $renouv_m" $API/api/membres/$id_m)"
-          verifier "renouvellement des jetons" 200 "$(code -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$renouv_m\"}" $API/api/auth/refresh)"
-          verifier "jeton falsifie" 401 "$(code -H "Authorization: Bearer ${jeton_m}x" $API/api/membres/$id_m)"
-          { echo "## Tests de securite (jeton obligatoire)"; echo; cat securite.md; } >> "$GITHUB_STEP_SUMMARY"
-          [ "$echecs" -eq 0 ] || { echo "::error::$echecs verification(s) de securite en echec"; grep -E "ERROR|Exception" securite.log | head -20; exit 1; }
+          check "creation d'un membre par le secretaire general" true "$([ -n "$other_id" ] && [ "$other_id" != null ] && echo true || echo false)"
+          check "le membre lit la fiche d'un autre" 403 "$(http_status -H "Authorization: Bearer $member_token" $API/api/membres/$other_id)"
+          check "creation d'un membre par un membre" 403 "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d '{"nom":"X","couriel":"x@ci.test","telephone":"699000003"}' $API/api/membres)"
+          check "jeton de renouvellement utilise comme acces" 401 "$(http_status -H "Authorization: Bearer $member_refresh" $API/api/membres/$member_id)"
+          check "renouvellement des jetons" 200 "$(http_status -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$member_refresh\"}" $API/api/auth/refresh)"
+          check "jeton falsifie" 401 "$(http_status -H "Authorization: Bearer ${member_token}x" $API/api/membres/$member_id)"
+          { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }
 
       - name: Resume du demarrage
         if: always()
@@ -222,17 +222,17 @@ jobs:
           {
             echo "## Demarrage du backend sur MySQL 8.4"
             echo
-            echo "- Resultat : \`${{ steps.demarrage.outputs.resultat }}\`"
-            if [ -n "${{ steps.demarrage.outputs.duree }}" ]; then
-              echo "- Duree : environ ${{ steps.demarrage.outputs.duree }} secondes"
+            echo "- Resultat : \`${{ steps.startup.outputs.result }}\`"
+            if [ -n "${{ steps.startup.outputs.duration }}" ]; then
+              echo "- Duree : environ ${{ steps.startup.outputs.duration }} secondes"
             fi
-            if [ -f demarrage.log ]; then
-              echo "- Migrations Flyway : $(grep -oE 'Successfully applied [0-9]+ migrations?' demarrage.log | tail -1 || echo 'aucune ligne trouvee')"
+            if [ -f startup.log ]; then
+              echo "- Migrations Flyway : $(grep -oE 'Successfully applied [0-9]+ migrations?' startup.log | tail -1 || echo 'aucune ligne trouvee')"
               echo
               echo "### Dernieres lignes du journal"
               echo
               echo '```'
-              grep -vE '^\s*(select|insert|update|delete|from|where|and|or|values|set|order|limit)\b|Hibernate:' demarrage.log | tail -60
+              grep -vE '^\s*(select|insert|update|delete|from|where|and|or|values|set|order|limit)\b|Hibernate:' startup.log | tail -60
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
@@ -249,7 +249,7 @@ jobs:
   # fichiers ne sont plus charges. Ce travail rejoue ce cas sur une base jetable :
   # demarrage avec l'ancien jeu de migrations, puis avec la configuration de production.
   # Seuls des codes HTTP sont controles : aucune donnee n'est lue ni affichee.
-  mise-a-jour-production:
+  production-upgrade:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -293,13 +293,13 @@ jobs:
 
       - name: Etat actuel de la production (V1 a V21, reprise comprise)
         env:
-          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/donnees-reelles
+          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/real-data
         run: |
-          java -jar target/*.jar > avant.log 2>&1 &
+          java -jar target/*.jar > before.log 2>&1 &
           pid=$!
           for i in $(seq 1 100); do
             [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello)" = "200" ] && break
-            kill -0 $pid 2>/dev/null || { grep -E "Caused by|FAILED" avant.log | tail -5; exit 1; }
+            kill -0 $pid 2>/dev/null || { grep -E "Caused by|FAILED" before.log | tail -5; exit 1; }
             sleep 3
           done
           kill $pid; sleep 5
@@ -307,7 +307,7 @@ jobs:
       - name: Redemarrage avec la configuration de production
         run: |
           # Aucun FLYWAY_LOCATIONS : valeur par defaut, schema seul (comme sur Render)
-          java -jar target/*.jar > apres.log 2>&1 &
+          java -jar target/*.jar > after.log 2>&1 &
           pid=$!
           for i in $(seq 1 100); do
             if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello)" = "200" ]; then
@@ -317,7 +317,7 @@ jobs:
               exit 0
             fi
             if ! kill -0 $pid 2>/dev/null; then
-              cause=$(grep -E "Caused by|APPLICATION FAILED|Validate failed|Detected" apres.log | grep -v "^[[:space:]]*at " | tail -4 | cut -c1-280 | tr '\n' ' ')
+              cause=$(grep -E "Caused by|APPLICATION FAILED|Validate failed|Detected" after.log | grep -v "^[[:space:]]*at " | tail -4 | cut -c1-280 | tr '\n' ' ')
               echo "::error title=Mise a jour de la production::$cause"
               exit 1
             fi
@@ -327,8 +327,8 @@ jobs:
           exit 1
 
   # Environnement de developpement complet, lance comme le ferait un etudiant :
-  # scripts/installer.sh, avec le port 8080 deja occupe pour verifier le repli.
-  environnement-docker:
+  # scripts/install.sh, avec le port 8080 deja occupe pour verifier le repli.
+  docker-environment:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -341,26 +341,34 @@ jobs:
           sleep 2
 
       - name: Installation complete en une commande
-        run: ./scripts/installer.sh
+        run: |
+          set +e
+          ./scripts/install.sh 2>&1 | tee install.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # Les dernieres lignes deviennent des annotations, lisibles sans ouvrir le journal
+            tail -12 install.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-250 | sed 's/^/::error::/'
+            exit "$status"
+          fi
 
       - name: Verifications
         run: |
-          echecs=0
-          verifier() {
-            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; echecs=$((echecs + 1)); fi
+          failures=0
+          check() {
+            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; failures=$((failures + 1)); fi
             echo "| $1 | $2 | $3 |" >> docker.md
           }
           echo "| Verification | Attendu | Obtenu |" > docker.md
           echo "|---|---|---|" >> docker.md
           port=$(grep -E '^API_PORT=' .env | cut -d= -f2)
-          verifier "port de l'API (8080 occupe)" 8090 "$port"
-          verifier "API joignable" 200 "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:$port/api/hello)"
-          verifier "documentation Swagger" 200 "$(curl -s -o /dev/null -w '%{http_code}' -L http://localhost:$port/swagger-ui.html)"
-          verifier "connexion du secretaire general de test" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"secretaire.general@mutuelle.test","password":"Test2026!"}' http://localhost:$port/api/auth/login-administration)"
-          verifier "Adminer joignable" 200 "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:$(grep -E '^ADMINER_PORT=' .env | cut -d= -f2))"
-          verifier "conteneur de l'API en bonne sante" healthy "$(for i in $(seq 1 20); do s=$(docker inspect -f '{{.State.Health.Status}}' mutuelle-api); [ "$s" = healthy ] && break; sleep 5; done; echo $s)"
-          verifier "cle JWT generee" true "$([ -n "$(grep -E '^SECURITE_JWT_SECRET=' .env | cut -d= -f2)" ] && echo true || echo false)"
-          ./scripts/installer.sh --arreter
-          verifier "arret de l'environnement" 0 "$(docker compose ps -q | wc -l)"
-          { echo "## Environnement Docker (scripts/installer.sh)"; echo; cat docker.md; } >> "$GITHUB_STEP_SUMMARY"
-          [ "$echecs" -eq 0 ] || { docker compose logs --tail 60 api || true; exit 1; }
+          check "port de l'API (8080 occupe)" 8090 "$port"
+          check "API joignable" 200 "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:$port/api/hello)"
+          check "documentation Swagger" 200 "$(curl -s -o /dev/null -w '%{http_code}' -L http://localhost:$port/swagger-ui.html)"
+          check "connexion du secretaire general de test" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"secretaire.general@mutuelle.test","password":"Test2026!"}' http://localhost:$port/api/auth/login-administration)"
+          check "Adminer joignable" 200 "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:$(grep -E '^ADMINER_PORT=' .env | cut -d= -f2))"
+          check "conteneur de l'API en bonne sante" healthy "$(for i in $(seq 1 20); do s=$(docker inspect -f '{{.State.Health.Status}}' mutuelle-api); [ "$s" = healthy ] && break; sleep 5; done; echo $s)"
+          check "cle JWT generee" true "$([ -n "$(grep -E '^SECURITY_JWT_SECRET=' .env | cut -d= -f2)" ] && echo true || echo false)"
+          ./scripts/install.sh --stop
+          check "arret de l'environnement" 0 "$(docker compose ps -q | wc -l)"
+          { echo "## Environnement Docker (scripts/install.sh)"; echo; cat docker.md; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$failures" -eq 0 ] || { docker compose logs --tail 60 api || true; exit 1; }

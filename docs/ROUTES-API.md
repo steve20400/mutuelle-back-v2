@@ -1,6 +1,6 @@
 # Routes de l'API Mutuelle
 
-Fichier généré par `scripts/lister-routes.py` à partir du code : ne pas modifier à la main.
+Fichier généré par `scripts/list-routes.py` à partir du code : ne pas modifier à la main.
 Adresses de base : `src/main/java/com/mutuelle/api/config/Routes.java`.
 Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 

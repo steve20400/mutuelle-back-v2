@@ -36,33 +36,33 @@ public final class Routes {
     // -------------------------------------------------------------------------
     // 3. Membres
     // -------------------------------------------------------------------------
-    public static final String MEMBRES = API + "/membres";
+    public static final String MEMBERS = API + "/membres";
 
     // -------------------------------------------------------------------------
     // 4. Entrées d'argent : versements
     // -------------------------------------------------------------------------
-    public static final String VERSEMENTS = API + "/versements";
+    public static final String PAYMENTS = API + "/versements";
 
     // -------------------------------------------------------------------------
     // 5. Sorties d'argent : demandes, prêts, remboursements
     // -------------------------------------------------------------------------
-    public static final String SORTIES = API + "/sorties";
-    public static final String PRETS = API + "/prets";
-    public static final String REMBOURSEMENTS = API + "/remboursements";
+    public static final String DISBURSEMENTS = API + "/sorties";
+    public static final String LOANS = API + "/prets";
+    public static final String REPAYMENTS = API + "/remboursements";
 
     // -------------------------------------------------------------------------
     // 6. Administration de la mutuelle
     // -------------------------------------------------------------------------
-    public static final String EXERCICES = API + "/exercices";
-    public static final String PARAMETRES = API + "/parametres";
-    public static final String AIDES_PARAMETRES = API + "/aides-parametres";
-    public static final String POSTES = API + "/postes";
+    public static final String FISCAL_YEARS = API + "/exercices";
+    public static final String SETTINGS = API + "/parametres";
+    public static final String AID_SETTINGS = API + "/aides-parametres";
+    public static final String POSITIONS = API + "/postes";
 
     // -------------------------------------------------------------------------
     // 7. Temps réel et outils de démonstration
     // -------------------------------------------------------------------------
     /** Flux d'événements (SSE) qui prévient les écrans ouverts d'un changement de données. */
-    public static final String EVENEMENTS = API + "/events";
+    public static final String EVENTS = API + "/events";
     /** Horloge simulée, pour tester les échéances sans attendre. */
     public static final String SIMULATION = API + "/simulation";
 }

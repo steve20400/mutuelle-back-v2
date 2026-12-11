@@ -5,21 +5,21 @@
 # Résultat : kit/mutuelle-api-kit-<version>.zip, qui contient
 #   images/mutuelle-images.tar.gz   images Docker de l'API, de MySQL et d'Adminer
 #   docker-compose.yml, .env.example
-#   installer.sh, installer.ps1, installer.bat
+#   install.sh, install.ps1, install.bat
 #   LISEZMOI.md                     mode d'emploi du kit
 #   mobile/                         APK Android et installateur Windows, si fournis
 #
 # Sur la machine de test, il suffit de Docker : le kit se lance sans Internet,
-# sans cloner le dépôt et sans compiler (installer.sh ou installer.bat).
+# sans cloner le dépôt et sans compiler (install.sh ou install.bat).
 #
-# Le kit est fabriqué automatiquement par GitHub Actions (workflow kit-portable.yml)
+# Le kit est fabriqué automatiquement par GitHub Actions (workflow portable-kit.yml)
 # à chaque version publiée ; ce script peut aussi être lancé sur un poste disposant
 # de Docker et d'une bonne connexion :
-#     ./scripts/exporter-kit.sh [--apk chemin.apk] [--windows chemin.exe]
+#     ./scripts/export-kit.sh [--apk chemin.apk] [--windows chemin.exe]
 set -euo pipefail
 
-RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$RACINE"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
 
 APK=""
 WINDOWS=""
@@ -33,40 +33,40 @@ done
 
 VERSION="$(grep -E '^API_VERSION=' .env.example | cut -d= -f2)"
 [ -n "$VERSION" ] || { echo "API_VERSION absente de .env.example" >&2; exit 1; }
-NOM="mutuelle-api-kit-$VERSION"
-SORTIE="kit/$NOM"
+KIT_NAME="mutuelle-api-kit-$VERSION"
+OUTPUT_DIR="kit/$KIT_NAME"
 
-echo "==> Kit $NOM"
-rm -rf "$SORTIE" "kit/$NOM.zip"
-mkdir -p "$SORTIE/images"
+echo "==> Kit $KIT_NAME"
+rm -rf "$OUTPUT_DIR" "kit/$KIT_NAME.zip"
+mkdir -p "$OUTPUT_DIR/images"
 
 # Les valeurs du modèle servent à nommer les images exactement comme dans le kit
-compose() { docker compose --env-file .env.example "$@"; }
+kit_compose() { docker compose --env-file .env.example "$@"; }
 
 echo "==> Construction de l'image de l'API"
-compose build api
+kit_compose build api
 echo "==> Téléchargement des images MySQL et Adminer"
-compose pull db adminer
+kit_compose pull db adminer
 
-IMAGES="$(compose config --images | sort -u | tr '\n' ' ')"
+IMAGES="$(kit_compose config --images | sort -u | tr '\n' ' ')"
 echo "==> Sauvegarde des images : $IMAGES"
 # shellcheck disable=SC2086
-docker save $IMAGES | gzip -1 > "$SORTIE/images/mutuelle-images.tar.gz"
+docker save $IMAGES | gzip -1 > "$OUTPUT_DIR/images/mutuelle-images.tar.gz"
 
 echo "==> Copie des fichiers de lancement"
-cp docker-compose.yml .env.example "$SORTIE/"
-cp scripts/installer.sh scripts/installer.ps1 scripts/installer.bat "$SORTIE/"
-cp scripts/LISEZMOI-KIT.md "$SORTIE/LISEZMOI.md"
-chmod +x "$SORTIE/installer.sh"
+cp docker-compose.yml .env.example "$OUTPUT_DIR/"
+cp scripts/install.sh scripts/install.ps1 scripts/install.bat "$OUTPUT_DIR/"
+cp scripts/LISEZMOI-KIT.md "$OUTPUT_DIR/LISEZMOI.md"
+chmod +x "$OUTPUT_DIR/install.sh"
 
 if [ -n "$APK" ] || [ -n "$WINDOWS" ]; then
-  mkdir -p "$SORTIE/mobile"
-  [ -z "$APK" ] || cp "$APK" "$SORTIE/mobile/"
-  [ -z "$WINDOWS" ] || cp "$WINDOWS" "$SORTIE/mobile/"
+  mkdir -p "$OUTPUT_DIR/mobile"
+  [ -z "$APK" ] || cp "$APK" "$OUTPUT_DIR/mobile/"
+  [ -z "$WINDOWS" ] || cp "$WINDOWS" "$OUTPUT_DIR/mobile/"
 fi
 
 echo "==> Archive"
 # Les images sont déjà compressées : le zip se contente de les ranger (-0)
-(cd kit && zip -q -r -0 "$NOM.zip" "$NOM")
-du -sh "kit/$NOM.zip"
-echo "Kit prêt : kit/$NOM.zip"
+(cd kit && zip -q -r -0 "$KIT_NAME.zip" "$KIT_NAME")
+du -sh "kit/$KIT_NAME.zip"
+echo "Kit prêt : kit/$KIT_NAME.zip"

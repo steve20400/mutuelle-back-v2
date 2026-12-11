@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping(Routes.EXERCICES)
+@RequestMapping(Routes.FISCAL_YEARS)
 @CrossOrigin(origins = "*")
 public class ExerciceController {
 

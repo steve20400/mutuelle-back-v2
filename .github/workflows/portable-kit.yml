@@ -24,7 +24,7 @@ jobs:
       - name: Fabriquer le kit
         id: kit
         run: |
-          ./scripts/exporter-kit.sh
+          ./scripts/export-kit.sh
           nom=$(ls kit/*.zip | head -1)
           echo "archive=$nom" >> "$GITHUB_OUTPUT"
           echo "nom=$(basename "$nom" .zip)" >> "$GITHUB_OUTPUT"
@@ -36,13 +36,13 @@ jobs:
           mkdir -p /tmp/essai && cd /tmp/essai
           unzip -q "$GITHUB_WORKSPACE/${{ steps.kit.outputs.archive }}"
           cd "${{ steps.kit.outputs.nom }}"
-          ./installer.sh
+          ./install.sh
           port=$(grep -E '^API_PORT=' .env | cut -d= -f2)
           code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
             -d '{"login":"tresorier@mutuelle.test","password":"Test2026!"}' http://localhost:$port/api/auth/login-administration)
           echo "Connexion du tresorier de test depuis le kit : $code"
           [ "$code" = "200" ]
-          ./installer.sh --arreter
+          ./install.sh --stop
           {
             echo "## Kit portable"
             echo

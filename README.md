@@ -12,8 +12,8 @@ exercices et comptes du bureau. **Spring Boot 4.1 / Java 21 / MySQL 8.4 / Flyway
 Seul prérequis : **Docker** (Docker Desktop sous Windows et macOS).
 
 ```bash
-./scripts/installer.sh          # Linux, macOS
-scripts\installer.bat           # Windows (double-clic possible)
+./scripts/install.sh          # Linux, macOS
+scripts\install.bat           # Windows (double-clic possible)
 ```
 
 Le script vérifie Docker, crée `.env` à partir de `.env.example`, choisit des ports libres,
@@ -23,8 +23,8 @@ ni stockée dans le dépôt : Maven les télécharge à l'intérieur de Docker.
 
 | Action | Linux, macOS | Windows |
 |---|---|---|
-| Arrêter (données conservées) | `./scripts/installer.sh --arreter` | `scripts\installer.bat -Arreter` |
-| Données de test neuves | `./scripts/installer.sh --reinitialiser` | `scripts\installer.bat -Reinitialiser` |
+| Arrêter (données conservées) | `./scripts/install.sh --stop` | `scripts\install.bat -Stop` |
+| Données de test neuves | `./scripts/install.sh --reset` | `scripts\install.bat -Reset` |
 
 ## Kit portable (clé USB, sans Internet)
 
@@ -32,15 +32,15 @@ Pour tester sur une autre machine sans cloner ni compiler : le kit contient les 
 déjà construites (API, MySQL, Adminer) et les mêmes scripts de lancement.
 
 - Téléchargement : page **Releases** du dépôt, fichier `mutuelle-api-kit-<version>.zip`
-  (fabriqué et testé par le workflow `kit-portable.yml` à chaque version `v*`).
-- Fabrication manuelle (poste avec Docker et une bonne connexion) : `./scripts/exporter-kit.sh`.
-- Sur la machine de test : dézipper, puis `installer.bat` ou `./installer.sh` (mode d'emploi :
+  (fabriqué et testé par le workflow `portable-kit.yml` à chaque version `v*`).
+- Fabrication manuelle (poste avec Docker et une bonne connexion) : `./scripts/export-kit.sh`.
+- Sur la machine de test : dézipper, puis `install.bat` ou `./install.sh` (mode d'emploi :
   `LISEZMOI.md` dans le kit).
 
 ## Données de test
 
 La base de développement est remplie par Flyway avec des **données fictives**
-(`src/main/resources/db/donnees-de-test/R__donnees_de_test.sql`) : 10 membres, les 4 postes du
+(`src/main/resources/db/test-data/R__test_data.sql`) : 10 membres, les 4 postes du
 bureau, un exercice en cours, des versements validés, en attente et refusés, un prêt en cours
 avec ses remboursements, une aide et un retrait en attente. L'application ne contient aucune
 donnée simulée dans son code : tout vient de la base.
@@ -76,7 +76,7 @@ Tous les réglages passent par des variables d'environnement, décrites une à u
 
 **Ports.** Chaque service a une liste de ports essayés dans l'ordre (`API_PORTS`, `DB_PORTS`,
 `ADMINER_PORTS`) : si 8080 est déjà pris, l'API passe sur 8090, et ainsi de suite. Lancée sans
-Docker, l'API applique la même règle avec `SERVER_PORTS` (classe `config/ChoixDuPort.java`).
+Docker, l'API applique la même règle avec `SERVER_PORTS` (classe `config/PortSelector.java`).
 Sur Render, le port imposé par l'hébergeur (`PORT`) est utilisé tel quel.
 
 **Production (Render).** Variables saisies dans le tableau de bord : `SPRING_DATASOURCE_URL`,
@@ -88,8 +88,8 @@ Sur Render, le port imposé par l'hébergeur (`PORT`) est utilisé tel quel.
 | Dossier | Contenu | Chargé |
 |---|---|---|
 | `db/migration` | schéma : tables, colonnes, contraintes (V1 à V15, V21) | partout |
-| `db/donnees-de-test` | données fictives | développement et CI |
-| `db/donnees-reelles` | reprise des données réelles (V16 à V20), déjà appliquée en production | nulle part |
+| `db/test-data` | données fictives | développement et CI |
+| `db/real-data` | reprise des données réelles (V16 à V20), déjà appliquée en production | nulle part |
 
 Hibernate ne crée ni ne modifie jamais les tables (`ddl-auto=validate`) : toute évolution du
 schéma passe par une nouvelle migration `V22__...sql` dans `db/migration`.
@@ -97,7 +97,7 @@ schéma passe par une nouvelle migration `V22__...sql` dans `db/migration`.
 ## Routes
 
 Les adresses de base sont centralisées dans `config/Routes.java`. La liste complète (62 routes)
-est dans [`docs/ROUTES-API.md`](docs/ROUTES-API.md), régénérée par `python3 scripts/lister-routes.py`.
+est dans [`docs/ROUTES-API.md`](docs/ROUTES-API.md), régénérée par `python3 scripts/list-routes.py`.
 Documentation interactive : `http://localhost:<port>/swagger-ui.html`.
 
 ## Structure
@@ -112,13 +112,18 @@ src/main/java/com/mutuelle/api/
   dto/          formats des requêtes et réponses
   event/        diffusion des changements en temps réel (SSE)
 src/main/resources/db/   migrations Flyway (voir plus haut)
-scripts/                 installation, kit portable, liste des routes
+scripts/                 installation, kit portable, liste des routes, outils SQL
+load-test/               montée en charge (k6) et test d'accès simultanés
 docs/                    documentation fonctionnelle et technique
 ```
 
-Les identifiants du code (classes, méthodes, variables) sont en **français**, comme le domaine
-métier ; seuls les noms imposés par les frameworks (`Controller`, `Repository`, `get…`) et
-quelques classes reprises de la première version restent en anglais.
+**Langue de développement : l'anglais.** Tout ce que le groupe écrit (classes, méthodes,
+variables, scripts, clés de configuration, variables d'environnement, noms de fichiers et de
+dossiers) est en anglais. Restent en français : le code repris tel quel du stage (entités
+`Membre`, `Versement`…, services et contrôleurs d'origine), et le **contrat de l'API** — noms des
+routes (`/api/membres`), champs JSON (`couriel`, `detteSolidarite`) et colonnes de la base — que
+renommer casserait pour les applications clientes. Les commentaires, la documentation et les
+messages affichés sont en français.
 
 ## Versions
 
@@ -134,14 +139,14 @@ Liste complète avec les versions exactes : [`DEPENDANCES.md`](DEPENDANCES.md).
 | Workflow | Vérifie |
 |---|---|
 | `ci.yml` | compilation, démarrage sur MySQL 8.4 avec les données de test, tests de fumée et de sécurité, repli de port, mise à jour de la production, installation Docker complète |
-| `kit-portable.yml` | fabrication du kit, essai sur une machine vierge, publication |
-| `charge.yml` | tenue en charge (20 à 200 utilisateurs simultanés) |
-| `garder-eveille.yml` | réveil périodique du serveur Render (offre gratuite) |
+| `portable-kit.yml` | fabrication du kit, essai sur une machine vierge, publication |
+| `load-test.yml` | tenue en charge (20 à 200 utilisateurs simultanés) |
+| `keep-awake.yml` | réveil périodique du serveur Render (offre gratuite) |
 
 ## Développement sans Docker pour l'API
 
 ```bash
-./scripts/installer.sh          # une fois, pour MySQL et le fichier .env
+./scripts/install.sh          # une fois, pour MySQL et le fichier .env
 docker compose stop api         # libère le port de l'API
 ./mvnw spring-boot:run          # relit .env, rechargement à chaud (DevTools)
 ```

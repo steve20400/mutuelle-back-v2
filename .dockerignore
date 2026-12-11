@@ -7,5 +7,5 @@ target/
 .github/
 kit/
 docs/
-charge/
+load-test/
 *.md

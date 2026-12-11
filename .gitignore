@@ -34,5 +34,8 @@ build/
 ### VS Code ###
 .vscode/
 
-### Kit portable (fabriqué par scripts/exporter-kit.sh) ###
+### Kit portable (fabriqué par scripts/export-kit.sh) ###
 kit/
+
+### Python ###
+__pycache__/

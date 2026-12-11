@@ -690,7 +690,7 @@ flowchart TD
 
 ## Script utilitaire
 
-`scripts/outils/reset_operational_data.sql` — remet à zéro les données opérationnelles (exercices, versements, sorties, prêts, remboursements, caisses) tout en conservant les membres, paramètres et postes. **À utiliser uniquement en développement**, jamais en production sans sauvegarde.
+`scripts/tools/reset_operational_data.sql` — remet à zéro les données opérationnelles (exercices, versements, sorties, prêts, remboursements, caisses) tout en conservant les membres, paramètres et postes. **À utiliser uniquement en développement**, jamais en production sans sauvegarde.
 
 ---
 
