@@ -99,7 +99,7 @@ jobs:
           API=http://localhost:8080
           echecs=0
           verifier() { # libelle, code attendu, code obtenu
-            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "ECHEC   $1 : attendu $2, obtenu $3"; echecs=$((echecs + 1)); fi
+            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; echecs=$((echecs + 1)); fi
             echo "| $1 | $2 | $3 |" >> fumee.md
           }
           echo "| Verification | Attendu | Obtenu |" > fumee.md
@@ -144,7 +144,8 @@ jobs:
           verifier "poste : identifiant change sans mot de passe refuse" 400 "$(maj_poste '{"login":"autre@ci.test"}')"
           verifier "poste : description modifiable seule" 200 "$(maj_poste '{"description":"Poste verifie par la CI"}')"
           # Port occupe : une seconde instance, sans port impose, doit se replier sur le suivant (8090)
-          SERVER_PORTS=8080,8090 java -jar target/*.jar > second.log 2>&1 &
+          DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=mutuelle_ci DB_USER=mutuelle_ci DB_PASSWORD=mutuelle_ci \
+            SERVER_PORTS=8080,8090 java -jar target/*.jar > second.log 2>&1 &
           second=$!
           code_second=000
           for i in $(seq 1 60); do
@@ -182,7 +183,7 @@ jobs:
           API=http://localhost:8080
           echecs=0
           verifier() { # libelle, attendu, obtenu
-            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "ECHEC   $1 : attendu $2, obtenu $3"; echecs=$((echecs + 1)); fi
+            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; echecs=$((echecs + 1)); fi
             echo "| $1 | $2 | $3 |" >> securite.md
           }
           code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
@@ -344,7 +345,7 @@ jobs:
         run: |
           echecs=0
           verifier() {
-            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "ECHEC   $1 : attendu $2, obtenu $3"; echecs=$((echecs + 1)); fi
+            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; echecs=$((echecs + 1)); fi
             echo "| $1 | $2 | $3 |" >> docker.md
           }
           echo "| Verification | Attendu | Obtenu |" > docker.md
