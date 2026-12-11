@@ -341,7 +341,15 @@ jobs:
           sleep 2
 
       - name: Installation complete en une commande
-        run: ./scripts/install.sh
+        run: |
+          set +e
+          ./scripts/install.sh 2>&1 | tee install.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # Les dernieres lignes deviennent des annotations, lisibles sans ouvrir le journal
+            tail -12 install.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-250 | sed 's/^/::error::/'
+            exit "$status"
+          fi
 
       - name: Verifications
         run: |
