@@ -104,6 +104,8 @@ jobs:
           }
           echo "| Verification | Attendu | Obtenu |" > fumee.md
           echo "|---|---|---|" >> fumee.md
+          version_pom=$(python3 -c "import xml.etree.ElementTree as E; print(E.parse('pom.xml').getroot().find('{http://maven.apache.org/POM/4.0.0}version').text)")
+          verifier "version publiee par /api/hello" "$version_pom" "$(curl -s $API/api/hello | jq -r '.version')"
           # Donnees de test fictives chargees par Flyway (db/donnees-de-test)
           verifier "membres de test charges" 10 "$(curl -s $API/api/membres | jq '[.[] | select(.couriel | endswith("@mutuelle.test"))] | length')"
           verifier "connexion d'un membre de test" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"ernest.mballa@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre)"
