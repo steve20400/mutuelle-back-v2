@@ -22,7 +22,7 @@ public class OpenApiConfig {
     public GroupedOpenApi allApi() {
         return GroupedOpenApi.builder()
                 .group("Tous")
-                .pathsToMatch("/api/**")
+                .pathsToMatch(Routes.API + "/**")
                 .build();
     }
 
@@ -30,7 +30,7 @@ public class OpenApiConfig {
     public GroupedOpenApi secretaireGeneralApi() {
         return GroupedOpenApi.builder()
                 .group("Secretaire_General")
-                .pathsToMatch("/api/membres/**", "/api/parametres/**")
+                .pathsToMatch(Routes.MEMBRES + "/**", Routes.PARAMETRES + "/**")
                 .build();
     }
 
@@ -38,7 +38,7 @@ public class OpenApiConfig {
     public GroupedOpenApi authenticationApi() {
         return GroupedOpenApi.builder()
                 .group("Authentification")
-                .pathsToMatch("/api/auth/**")
+                .pathsToMatch(Routes.AUTH + "/**")
                 .build();
     }
 
@@ -46,7 +46,7 @@ public class OpenApiConfig {
     public GroupedOpenApi postesApi() {
         return GroupedOpenApi.builder()
                 .group("Postes")
-                .pathsToMatch("/api/postes/**")
+                .pathsToMatch(Routes.POSTES + "/**")
                 .build();
     }
 }

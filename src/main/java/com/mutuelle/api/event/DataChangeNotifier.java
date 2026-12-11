@@ -1,5 +1,6 @@
 package com.mutuelle.api.event;
 
+import com.mutuelle.api.config.Routes;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -97,28 +98,28 @@ public class DataChangeNotifier {
             scopes.add(DataChangeScope.all);
             return new ArrayList<>(scopes);
         }
-        if (path.startsWith("/api/membres")) {
+        if (path.startsWith(Routes.MEMBRES)) {
             scopes.add(DataChangeScope.membres);
-        } else if (path.startsWith("/api/versements")) {
+        } else if (path.startsWith(Routes.VERSEMENTS)) {
             scopes.add(DataChangeScope.versements);
             scopes.add(DataChangeScope.membres);
-        } else if (path.startsWith("/api/sorties") || path.contains("/sorties")) {
+        } else if (path.startsWith(Routes.SORTIES) || path.contains("/sorties")) {
             scopes.add(DataChangeScope.sorties);
             scopes.add(DataChangeScope.membres);
             scopes.add(DataChangeScope.prets);
-        } else if (path.startsWith("/api/remboursements")) {
+        } else if (path.startsWith(Routes.REMBOURSEMENTS)) {
             scopes.add(DataChangeScope.remboursements);
             scopes.add(DataChangeScope.membres);
             scopes.add(DataChangeScope.prets);
-        } else if (path.startsWith("/api/prets")) {
+        } else if (path.startsWith(Routes.PRETS)) {
             scopes.add(DataChangeScope.prets);
             scopes.add(DataChangeScope.membres);
-        } else if (path.startsWith("/api/exercices")) {
+        } else if (path.startsWith(Routes.EXERCICES)) {
             scopes.add(DataChangeScope.exercices);
             scopes.add(DataChangeScope.membres);
-        } else if (path.startsWith("/api/parametres")
-                || path.startsWith("/api/aides-parametres")
-                || path.startsWith("/api/postes")) {
+        } else if (path.startsWith(Routes.PARAMETRES)
+                || path.startsWith(Routes.AIDES_PARAMETRES)
+                || path.startsWith(Routes.POSTES)) {
             scopes.add(DataChangeScope.parametres);
         } else {
             scopes.add(DataChangeScope.all);

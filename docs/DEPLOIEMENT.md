@@ -594,7 +594,7 @@ gunzip -c backup.sql.gz | docker exec -i mutuelle-db mysql -u root -p mutuelle_d
 
 ### Données opérationnelles existantes
 
-Si la base contient déjà des membres et des caisses importés, **sauvegarder avant tout redéploiement** qui recréerait le volume Docker. Le script `Backend_Mutuelle/reset_operational_data.sql` efface les données opérationnelles — à utiliser uniquement en dev.
+Si la base contient déjà des membres et des caisses importés, **sauvegarder avant tout redéploiement** qui recréerait le volume Docker. Le script `scripts/outils/reset_operational_data.sql` efface les données opérationnelles — à utiliser uniquement en dev.
 
 ---
 

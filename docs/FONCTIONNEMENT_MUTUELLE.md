@@ -2,7 +2,7 @@
 
 Document de référence décrivant le comportement **réellement implémenté** dans l’application Mutuelle (backend Spring Boot + frontend React PWA).
 
-> **Source de vérité :** code dans `Backend_Mutuelle/` et `Frontend_Mutuelle/`. En cas de divergence avec d’anciennes spécifications (`description.md`, `scenario_creation_membre.md`), **le code prime**.
+> **Source de vérité :** code dans `Backend_Mutuelle/` et `Frontend_Mutuelle/`. En cas de divergence avec d’anciennes spécifications (`docs/specifications/description-tables.md`, `docs/specifications/scenarios.md`), **le code prime**.
 
 ---
 
@@ -690,7 +690,7 @@ flowchart TD
 
 ## Script utilitaire
 
-`Backend_Mutuelle/reset_operational_data.sql` — remet à zéro les données opérationnelles (exercices, versements, sorties, prêts, remboursements, caisses) tout en conservant les membres, paramètres et postes. **À utiliser uniquement en développement**, jamais en production sans sauvegarde.
+`scripts/outils/reset_operational_data.sql` — remet à zéro les données opérationnelles (exercices, versements, sorties, prêts, remboursements, caisses) tout en conservant les membres, paramètres et postes. **À utiliser uniquement en développement**, jamais en production sans sauvegarde.
 
 ---
 

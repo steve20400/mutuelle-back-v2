@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.entity.IntitulePoste;
 import com.mutuelle.api.entity.Membre;
@@ -13,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/postes")
+@RequestMapping(Routes.POSTES)
 @CrossOrigin(origins = "*")
 public class PosteController {
 

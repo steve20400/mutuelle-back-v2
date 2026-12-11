@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.LoginRequest;
 import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.dto.RenouvellementRequest;
@@ -17,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Optional;
 
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping(Routes.AUTH)
 @CrossOrigin(origins = "*")
 public class AuthController {
 

@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.CreateMembreRequest;
 import com.mutuelle.api.dto.ModifierMotDePasseRequest;
 import com.mutuelle.api.dto.LoginResponse;
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/membres")
+@RequestMapping(Routes.MEMBRES)
 @CrossOrigin(origins = "*")
 public class MembreController {
 

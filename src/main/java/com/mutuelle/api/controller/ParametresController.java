@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.entity.ParametresGeneraux;
 import com.mutuelle.api.service.ParametresGenerauxService;
 import jakarta.validation.Valid;
@@ -8,7 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/parametres")
+@RequestMapping(Routes.PARAMETRES)
 @CrossOrigin(origins = "*")
 public class ParametresController {
 

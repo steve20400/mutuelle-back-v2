@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.DemandeInscriptionRequest;
 import com.mutuelle.api.dto.DemandeSolidariteRequest;
 import com.mutuelle.api.dto.DemandeEpargneRequest;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/versements")
+@RequestMapping(Routes.VERSEMENTS)
 @CrossOrigin(origins = "*")
 public class VersementController {
 

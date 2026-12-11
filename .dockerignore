@@ -1,0 +1,11 @@
+# Fichiers exclus du contexte de construction de l'image Docker
+.env
+.env.*
+!.env.example
+target/
+.git/
+.github/
+kit/
+docs/
+charge/
+*.md

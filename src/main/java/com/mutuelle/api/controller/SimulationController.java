@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.dto.SimulationHorlogeRequest;
 import com.mutuelle.api.service.SimulationClock;
@@ -13,7 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/simulation")
+@RequestMapping(Routes.SIMULATION)
 @CrossOrigin(origins = "*")
 public class SimulationController {
 
