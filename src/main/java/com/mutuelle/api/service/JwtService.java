@@ -1,7 +1,7 @@
 package com.mutuelle.api.service;
 
 import com.mutuelle.api.config.JwtConfig;
-import com.mutuelle.api.config.ProprietesJwt;
+import com.mutuelle.api.config.JwtProperties;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.entity.Poste;
 import com.mutuelle.api.repository.MembreRepository;
@@ -32,75 +32,75 @@ import java.util.Optional;
 @Service
 public class JwtService {
 
-    public static final String ROLE_MEMBRE = "MEMBRE";
+    public static final String MEMBER_ROLE = "MEMBRE";
 
-    private static final String EMETTEUR = "mutuelle-enspy";
+    private static final String ISSUER = "mutuelle-enspy";
 
     /** Paire de jetons renvoyée au client. */
-    public record Jetons(String acces, String renouvellement) {
+    public record TokenPair(String accessToken, String refreshToken) {
     }
 
-    private final JwtEncoder encodeur;
-    private final NimbusJwtDecoder decodeurRenouvellement;
-    private final ProprietesJwt proprietes;
+    private final JwtEncoder encoder;
+    private final NimbusJwtDecoder refreshDecoder;
+    private final JwtProperties properties;
     private final MembreRepository membreRepository;
     private final PosteRepository posteRepository;
 
-    public JwtService(JwtEncoder encodeur, SecretKey cleJwt, ProprietesJwt proprietes,
+    public JwtService(JwtEncoder encoder, SecretKey jwtKey, JwtProperties properties,
                       MembreRepository membreRepository, PosteRepository posteRepository) {
-        this.encodeur = encodeur;
-        this.decodeurRenouvellement = JwtConfig.decodeur(cleJwt, JwtConfig.USAGE_RENOUVELLEMENT);
-        this.proprietes = proprietes;
+        this.encoder = encoder;
+        this.refreshDecoder = JwtConfig.decoder(jwtKey, JwtConfig.REFRESH_USAGE);
+        this.properties = properties;
         this.membreRepository = membreRepository;
         this.posteRepository = posteRepository;
     }
 
-    public Jetons pourMembre(Membre membre) {
-        return emettre(membre.getId(), ROLE_MEMBRE, membre.getId());
+    public TokenPair forMember(Membre membre) {
+        return issue(membre.getId(), MEMBER_ROLE, membre.getId());
     }
 
-    public Jetons pourPoste(Poste poste) {
-        String membreId = poste.getMembre() != null ? poste.getMembre().getId() : null;
-        return emettre(poste.getId(), poste.getIntitule().name(), membreId);
+    public TokenPair forPosition(Poste poste) {
+        String memberId = poste.getMembre() != null ? poste.getMembre().getId() : null;
+        return issue(poste.getId(), poste.getIntitule().name(), memberId);
     }
 
     /**
      * Nouvelle paire de jetons à partir d'un jeton de renouvellement valide. Le titulaire est
      * relu en base : un poste réaffecté ou un compte supprimé ne peut plus être renouvelé.
      */
-    public Optional<Jetons> renouveler(String jetonRenouvellement) {
+    public Optional<TokenPair> refresh(String refreshTokenValue) {
         Jwt jwt;
         try {
-            jwt = decodeurRenouvellement.decode(jetonRenouvellement);
+            jwt = refreshDecoder.decode(refreshTokenValue);
         } catch (JwtException e) {
             return Optional.empty();
         }
         List<String> roles = jwt.getClaimAsStringList("roles");
-        if (roles != null && roles.contains(ROLE_MEMBRE)) {
-            return membreRepository.findById(jwt.getSubject()).map(this::pourMembre);
+        if (roles != null && roles.contains(MEMBER_ROLE)) {
+            return membreRepository.findById(jwt.getSubject()).map(this::forMember);
         }
-        return posteRepository.findById(jwt.getSubject()).map(this::pourPoste);
+        return posteRepository.findById(jwt.getSubject()).map(this::forPosition);
     }
 
-    private Jetons emettre(String sujet, String role, String membreId) {
-        Instant maintenant = Instant.now();
-        return new Jetons(
-                encoder(sujet, role, membreId, JwtConfig.USAGE_ACCES, maintenant, proprietes.dureeAcces()),
-                encoder(sujet, role, membreId, JwtConfig.USAGE_RENOUVELLEMENT, maintenant, proprietes.dureeRenouvellement()));
+    private TokenPair issue(String subject, String role, String memberId) {
+        Instant now = Instant.now();
+        return new TokenPair(
+                encodeToken(subject, role, memberId, JwtConfig.ACCESS_USAGE, now, properties.accessTokenTtl()),
+                encodeToken(subject, role, memberId, JwtConfig.REFRESH_USAGE, now, properties.refreshTokenTtl()));
     }
 
-    private String encoder(String sujet, String role, String membreId, String usage, Instant maintenant, Duration duree) {
-        JwtClaimsSet.Builder revendications = JwtClaimsSet.builder()
-                .issuer(EMETTEUR)
-                .subject(sujet)
-                .issuedAt(maintenant)
-                .expiresAt(maintenant.plus(duree))
+    private String encodeToken(String subject, String role, String memberId, String usage, Instant now, Duration ttl) {
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .issuer(ISSUER)
+                .subject(subject)
+                .issuedAt(now)
+                .expiresAt(now.plus(ttl))
                 .claim("roles", List.of(role))
                 .claim("usage", usage);
-        if (membreId != null) {
-            revendications.claim("membreId", membreId);
+        if (memberId != null) {
+            claims.claim("membreId", memberId);
         }
-        JwsHeader entete = JwsHeader.with(MacAlgorithm.HS256).build();
-        return encodeur.encode(JwtEncoderParameters.from(entete, revendications.build())).getTokenValue();
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+        return encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
     }
 }

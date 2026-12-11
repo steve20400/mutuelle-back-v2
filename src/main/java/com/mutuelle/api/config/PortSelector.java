@@ -21,7 +21,7 @@ import java.util.Map;
  * <ol>
  *   <li>Un port imposé (variable PORT de l'hébergeur, ou server.port / SERVER_PORT donné
  *       explicitement) est utilisé tel quel : c'est l'hébergeur qui décide.</li>
- *   <li>Sinon, les ports de la liste {@code mutuelle.serveur.ports} (variable SERVER_PORTS)
+ *   <li>Sinon, les ports de la liste {@code app.server.ports} (variable SERVER_PORTS)
  *       sont essayés dans l'ordre et le premier libre est retenu. Un poste où 8080 est déjà
  *       pris par un autre logiciel démarre donc l'API sur le port suivant au lieu d'échouer.</li>
  * </ol>
@@ -29,67 +29,67 @@ import java.util.Map;
  * Enregistré dans {@link com.mutuelle.api.ApiApplication#main}, il s'exécute une fois
  * application.properties et les variables d'environnement chargés.
  */
-public class ChoixDuPort implements ApplicationListener<ApplicationEnvironmentPreparedEvent> {
+public class PortSelector implements ApplicationListener<ApplicationEnvironmentPreparedEvent> {
 
-    static final String PROPRIETE_PORT_IMPOSE = "mutuelle.serveur.port-impose";
-    static final String PROPRIETE_LISTE_PORTS = "mutuelle.serveur.ports";
+    static final String FIXED_PORT_PROPERTY = "app.server.fixed-port";
+    static final String PORT_LIST_PROPERTY = "app.server.ports";
 
-    private static final Logger log = LoggerFactory.getLogger(ChoixDuPort.class);
+    private static final Logger log = LoggerFactory.getLogger(PortSelector.class);
 
     @Override
     public void onApplicationEvent(ApplicationEnvironmentPreparedEvent event) {
-        ConfigurableEnvironment environnement = event.getEnvironment();
+        ConfigurableEnvironment environment = event.getEnvironment();
 
-        String impose = premierNonVide(
-                environnement.getProperty("server.port"),
-                environnement.getProperty(PROPRIETE_PORT_IMPOSE));
-        if (impose != null) {
-            log.info("Port imposé par la configuration : {}", impose);
-            fixerPort(environnement, impose);
+        String fixedPort = firstNonBlank(
+                environment.getProperty("server.port"),
+                environment.getProperty(FIXED_PORT_PROPERTY));
+        if (fixedPort != null) {
+            log.info("Port imposé par la configuration : {}", fixedPort);
+            usePort(environment, fixedPort);
             return;
         }
 
-        List<Integer> candidats = lireListe(environnement.getProperty(PROPRIETE_LISTE_PORTS, "8080"));
-        for (int port : candidats) {
-            if (estLibre(port)) {
-                if (port != candidats.get(0)) {
+        List<Integer> candidates = parsePorts(environment.getProperty(PORT_LIST_PROPERTY, "8080"));
+        for (int port : candidates) {
+            if (isFree(port)) {
+                if (port != candidates.get(0)) {
                     log.warn("Port(s) occupé(s) avant {} dans la liste {} : l'API écoutera sur {}",
-                            port, candidats, port);
+                            port, candidates, port);
                 }
-                fixerPort(environnement, String.valueOf(port));
+                usePort(environment, String.valueOf(port));
                 return;
             }
         }
-        throw new IllegalStateException("Aucun port libre parmi " + candidats
+        throw new IllegalStateException("Aucun port libre parmi " + candidates
                 + " : libérez l'un d'eux ou complétez SERVER_PORTS dans le fichier .env");
     }
 
-    private static void fixerPort(ConfigurableEnvironment environnement, String port) {
-        environnement.getPropertySources()
-                .addFirst(new MapPropertySource("portChoisi", Map.of("server.port", port)));
+    private static void usePort(ConfigurableEnvironment environment, String port) {
+        environment.getPropertySources()
+                .addFirst(new MapPropertySource("selectedPort", Map.of("server.port", port)));
     }
 
     /** Lit « 8080, 8090,8091 » en ignorant les valeurs qui ne sont pas des ports valides. */
-    static List<Integer> lireListe(String valeur) {
+    static List<Integer> parsePorts(String value) {
         List<Integer> ports = new ArrayList<>();
-        for (String morceau : valeur.split(",")) {
-            String texte = morceau.trim();
-            if (texte.isEmpty()) {
+        for (String part : value.split(",")) {
+            String text = part.trim();
+            if (text.isEmpty()) {
                 continue;
             }
             try {
-                int port = Integer.parseInt(texte);
+                int port = Integer.parseInt(text);
                 if (port > 0 && port <= 65535) {
                     ports.add(port);
                     continue;
                 }
-            } catch (NumberFormatException ignore) {
+            } catch (NumberFormatException ignored) {
                 // signalé juste en dessous
             }
-            log.warn("Valeur ignorée dans {} : « {} » n'est pas un port valide", PROPRIETE_LISTE_PORTS, texte);
+            log.warn("Valeur ignorée dans {} : « {} » n'est pas un port valide", PORT_LIST_PROPERTY, text);
         }
         if (ports.isEmpty()) {
-            throw new IllegalStateException(PROPRIETE_LISTE_PORTS + " ne contient aucun port valide : « " + valeur + " »");
+            throw new IllegalStateException(PORT_LIST_PROPERTY + " ne contient aucun port valide : « " + value + " »");
         }
         return ports;
     }
@@ -100,20 +100,20 @@ public class ChoixDuPort implements ApplicationListener<ApplicationEnvironmentPr
      * (état TIME_WAIT après un redémarrage rapide) : sous Linux et macOS, cette option n'autorise
      * jamais à prendre un port déjà en écoute. Sous Windows elle le permettrait : elle y reste coupée.
      */
-    static boolean estLibre(int port) {
-        try (ServerSocket essai = new ServerSocket()) {
-            essai.setReuseAddress(!System.getProperty("os.name", "").toLowerCase().contains("win"));
-            essai.bind(new InetSocketAddress(port));
+    static boolean isFree(int port) {
+        try (ServerSocket probe = new ServerSocket()) {
+            probe.setReuseAddress(!System.getProperty("os.name", "").toLowerCase().contains("win"));
+            probe.bind(new InetSocketAddress(port));
             return true;
-        } catch (IOException occupe) {
+        } catch (IOException busy) {
             return false;
         }
     }
 
-    private static String premierNonVide(String... valeurs) {
-        for (String valeur : valeurs) {
-            if (StringUtils.hasText(valeur)) {
-                return valeur.trim();
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (StringUtils.hasText(value)) {
+                return value.trim();
             }
         }
         return null;

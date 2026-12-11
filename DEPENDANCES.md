@@ -101,5 +101,5 @@ L'arbre complet, transitives comprises, s'obtient avec :
 |---|---|---|
 | `actions/checkout` | v5 | tous les workflows |
 | `actions/setup-java` | v5 (Temurin 21) | `ci.yml` |
-| `actions/upload-artifact` | v4 | `kit-portable.yml`, `charge.yml` |
-| Service `mysql` | 8.4 | `ci.yml`, `charge.yml` |
+| `actions/upload-artifact` | v4 | `portable-kit.yml`, `load-test.yml` |
+| Service `mysql` | 8.4 | `ci.yml`, `load-test.yml` |

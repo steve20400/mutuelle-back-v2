@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping(Routes.REMBOURSEMENTS)
+@RequestMapping(Routes.REPAYMENTS)
 @CrossOrigin(origins = "*")
 public class RemboursementController {
 

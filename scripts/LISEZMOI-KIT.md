@@ -16,8 +16,8 @@ Docker :
 
 | Système | Action |
 |---|---|
-| Windows | double-cliquer sur `installer.bat` |
-| Linux, macOS | dans un terminal ouvert dans ce dossier : `./installer.sh` |
+| Windows | double-cliquer sur `install.bat` |
+| Linux, macOS | dans un terminal ouvert dans ce dossier : `./install.sh` |
 
 Le script charge les images fournies dans `images/`, choisit des ports libres, démarre
 les trois services, attend que l'API réponde, puis affiche les adresses à utiliser.
@@ -52,5 +52,5 @@ fin de l'installation (`EXPO_PUBLIC_API_URLS=http://ADRESSE_DU_PC:PORT`).
 
 | Action | Windows | Linux, macOS |
 |---|---|---|
-| Arrêter (données conservées) | `installer.bat -Arreter` | `./installer.sh --arreter` |
-| Repartir des données de test neuves | `installer.bat -Reinitialiser` | `./installer.sh --reinitialiser` |
+| Arrêter (données conservées) | `install.bat -Stop` | `./install.sh --stop` |
+| Repartir des données de test neuves | `install.bat -Reset` | `./install.sh --reset` |

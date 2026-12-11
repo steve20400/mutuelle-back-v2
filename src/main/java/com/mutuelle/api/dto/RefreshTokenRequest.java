@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class RenouvellementRequest {
+public class RefreshTokenRequest {
     @NotBlank(message = "Le jeton de renouvellement est obligatoire")
     private String refreshToken;
 }

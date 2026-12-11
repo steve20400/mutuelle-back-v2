@@ -29,16 +29,16 @@ public class SecurityConfig {
     private static final String SG = "SECRETAIRE_GENERAL";
     private static final String TR = "TRESORIER";
     private static final String PRESIDENT = "PRESIDENT";
-    private static final String[] BUREAU = {SG, TR, PRESIDENT, "COMMISSAIRE_AUX_COMPTES"};
+    private static final String[] BOARD = {SG, TR, PRESIDENT, "COMMISSAIRE_AUX_COMPTES"};
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, ProprietesJwt proprietes,
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProperties properties,
                                                    JwtDecoder jwtDecoder) throws Exception {
         http
             .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf.disable());
 
-        if (!proprietes.obligatoire()) {
+        if (!properties.required()) {
             // Comportement livré, conservé tant que les clients n'envoient pas le jeton.
             http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
             return http.build();
@@ -54,39 +54,39 @@ public class SecurityConfig {
 
                 // Membres : création par le secrétaire général, liste pour le bureau,
                 // fiche et données personnelles pour le membre lui-même ou le bureau.
-                .requestMatchers(HttpMethod.POST, Routes.MEMBRES).hasRole(SG)
-                .requestMatchers(HttpMethod.GET, Routes.MEMBRES).hasAnyRole(BUREAU)
-                .requestMatchers(HttpMethod.POST, Routes.MEMBRES + "/{membreId}/modifier-mot-de-passe").access(proprietaireOu())
-                .requestMatchers(HttpMethod.PUT, Routes.MEMBRES + "/{membreId}").access(proprietaireOu(SG))
-                .requestMatchers(Routes.MEMBRES + "/{membreId}", Routes.MEMBRES + "/{membreId}/**").access(proprietaireOu(BUREAU))
-                .requestMatchers(HttpMethod.GET, Routes.VERSEMENTS + "/membre/{membreId}").access(proprietaireOu(BUREAU))
+                .requestMatchers(HttpMethod.POST, Routes.MEMBERS).hasRole(SG)
+                .requestMatchers(HttpMethod.GET, Routes.MEMBERS).hasAnyRole(BOARD)
+                .requestMatchers(HttpMethod.POST, Routes.MEMBERS + "/{membreId}/modifier-mot-de-passe").access(ownerOr())
+                .requestMatchers(HttpMethod.PUT, Routes.MEMBERS + "/{membreId}").access(ownerOr(SG))
+                .requestMatchers(Routes.MEMBERS + "/{membreId}", Routes.MEMBERS + "/{membreId}/**").access(ownerOr(BOARD))
+                .requestMatchers(HttpMethod.GET, Routes.PAYMENTS + "/membre/{membreId}").access(ownerOr(BOARD))
 
                 // Exercices, paramètres, types d'aides, postes, horloge : écriture par le secrétaire général.
-                .requestMatchers(HttpMethod.POST, Routes.EXERCICES + "/**", Routes.AIDES_PARAMETRES, Routes.SIMULATION + "/horloge").hasRole(SG)
-                .requestMatchers(HttpMethod.PUT, Routes.PARAMETRES, Routes.AIDES_PARAMETRES + "/**", Routes.POSTES + "/**").hasRole(SG)
-                .requestMatchers(HttpMethod.DELETE, Routes.AIDES_PARAMETRES + "/**", Routes.SIMULATION + "/horloge").hasRole(SG)
+                .requestMatchers(HttpMethod.POST, Routes.FISCAL_YEARS + "/**", Routes.AID_SETTINGS, Routes.SIMULATION + "/horloge").hasRole(SG)
+                .requestMatchers(HttpMethod.PUT, Routes.SETTINGS, Routes.AID_SETTINGS + "/**", Routes.POSITIONS + "/**").hasRole(SG)
+                .requestMatchers(HttpMethod.DELETE, Routes.AID_SETTINGS + "/**", Routes.SIMULATION + "/horloge").hasRole(SG)
 
                 // Circuit des sorties : premier niveau secrétaire général, second niveau trésorier.
-                .requestMatchers(Routes.SORTIES + "/en-attente-sg", Routes.SORTIES + "/*/accepter-sg", Routes.SORTIES + "/*/refuser-sg").hasRole(SG)
-                .requestMatchers(Routes.SORTIES + "/en-attente-tr", Routes.SORTIES + "/*/accepter-tr", Routes.SORTIES + "/*/refuser-tr").hasRole(TR)
+                .requestMatchers(Routes.DISBURSEMENTS + "/en-attente-sg", Routes.DISBURSEMENTS + "/*/accepter-sg", Routes.DISBURSEMENTS + "/*/refuser-sg").hasRole(SG)
+                .requestMatchers(Routes.DISBURSEMENTS + "/en-attente-tr", Routes.DISBURSEMENTS + "/*/accepter-tr", Routes.DISBURSEMENTS + "/*/refuser-tr").hasRole(TR)
 
                 // Validation des versements et des remboursements par le trésorier.
-                .requestMatchers(Routes.VERSEMENTS + "/*/accepter", Routes.VERSEMENTS + "/*/refuser").hasRole(TR)
-                .requestMatchers(HttpMethod.GET, Routes.VERSEMENTS + "/en-attente").hasAnyRole(TR, SG)
-                .requestMatchers(Routes.REMBOURSEMENTS + "/en-attente", Routes.REMBOURSEMENTS + "/*/valider", Routes.REMBOURSEMENTS + "/*/refuser").hasRole(TR)
+                .requestMatchers(Routes.PAYMENTS + "/*/accepter", Routes.PAYMENTS + "/*/refuser").hasRole(TR)
+                .requestMatchers(HttpMethod.GET, Routes.PAYMENTS + "/en-attente").hasAnyRole(TR, SG)
+                .requestMatchers(Routes.REPAYMENTS + "/en-attente", Routes.REPAYMENTS + "/*/valider", Routes.REPAYMENTS + "/*/refuser").hasRole(TR)
 
                 // Prêts : pénalités par le secrétaire général, échéances par le secrétaire général ou le président.
-                .requestMatchers(Routes.PRETS + "/*/appliquer-penalite").hasRole(SG)
-                .requestMatchers(Routes.PRETS + "/verifier-echeances").hasAnyRole(SG, PRESIDENT)
+                .requestMatchers(Routes.LOANS + "/*/appliquer-penalite").hasRole(SG)
+                .requestMatchers(Routes.LOANS + "/verifier-echeances").hasAnyRole(SG, PRESIDENT)
 
                 // Listes globales : bureau uniquement.
-                .requestMatchers(HttpMethod.GET, Routes.VERSEMENTS, Routes.SORTIES, Routes.PRETS).hasAnyRole(BUREAU)
+                .requestMatchers(HttpMethod.GET, Routes.PAYMENTS, Routes.DISBURSEMENTS, Routes.LOANS).hasAnyRole(BOARD)
 
                 // Le reste (demandes du membre, paramètres en lecture, flux temps réel…) : utilisateur connecté.
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth2 -> oauth2
-                .bearerTokenResolver(resolveurJeton())
-                .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(convertisseurRoles())));
+                .bearerTokenResolver(tokenResolver())
+                .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(rolesConverter())));
         return http.build();
     }
 
@@ -94,42 +94,42 @@ public class SecurityConfig {
      * Le membre lui-même (jeton de membre dont le sujet est l'identifiant présent dans
      * l'adresse) ou l'un des rôles donnés.
      */
-    private static AuthorizationManager<RequestAuthorizationContext> proprietaireOu(String... roles) {
-        Set<String> autorites = Arrays.stream(roles).map(role -> "ROLE_" + role).collect(Collectors.toSet());
-        return (authentification, contexte) -> {
-            Authentication a = authentification.get();
+    private static AuthorizationManager<RequestAuthorizationContext> ownerOr(String... roles) {
+        Set<String> authorities = Arrays.stream(roles).map(role -> "ROLE_" + role).collect(Collectors.toSet());
+        return (authentication, context) -> {
+            Authentication a = authentication.get();
             if (a == null || !a.isAuthenticated()) {
                 return new AuthorizationDecision(false);
             }
-            boolean roleAutorise = a.getAuthorities().stream()
-                    .anyMatch(autorite -> autorites.contains(autorite.getAuthority()));
-            boolean proprietaire = a.getAuthorities().stream()
-                    .anyMatch(autorite -> "ROLE_MEMBRE".equals(autorite.getAuthority()))
-                    && a.getName().equals(contexte.getVariables().get("membreId"));
-            return new AuthorizationDecision(roleAutorise || proprietaire);
+            boolean roleGranted = a.getAuthorities().stream()
+                    .anyMatch(authority -> authorities.contains(authority.getAuthority()));
+            boolean isOwner = a.getAuthorities().stream()
+                    .anyMatch(authority -> "ROLE_MEMBRE".equals(authority.getAuthority()))
+                    && a.getName().equals(context.getVariables().get("membreId"));
+            return new AuthorizationDecision(roleGranted || isOwner);
         };
     }
 
     /** La revendication « roles » du jeton devient les rôles Spring (MEMBRE devient ROLE_MEMBRE). */
-    private static JwtAuthenticationConverter convertisseurRoles() {
+    private static JwtAuthenticationConverter rolesConverter() {
         JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
         roles.setAuthoritiesClaimName("roles");
         roles.setAuthorityPrefix("ROLE_");
-        JwtAuthenticationConverter convertisseur = new JwtAuthenticationConverter();
-        convertisseur.setJwtGrantedAuthoritiesConverter(roles);
-        return convertisseur;
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(roles);
+        return converter;
     }
 
     /**
      * Jeton lu dans l'en-tête Authorization, ou en paramètre d'adresse pour le seul flux SSE :
      * l'API EventSource des navigateurs ne sait pas envoyer d'en-tête.
      */
-    private static BearerTokenResolver resolveurJeton() {
-        DefaultBearerTokenResolver entete = new DefaultBearerTokenResolver();
-        DefaultBearerTokenResolver parametre = new DefaultBearerTokenResolver();
-        parametre.setAllowUriQueryParameter(true);
-        return requete -> (Routes.EVENEMENTS + "/stream").equals(requete.getRequestURI())
-                ? parametre.resolve(requete)
-                : entete.resolve(requete);
+    private static BearerTokenResolver tokenResolver() {
+        DefaultBearerTokenResolver headerResolver = new DefaultBearerTokenResolver();
+        DefaultBearerTokenResolver queryResolver = new DefaultBearerTokenResolver();
+        queryResolver.setAllowUriQueryParameter(true);
+        return request -> (Routes.EVENTS + "/stream").equals(request.getRequestURI())
+                ? queryResolver.resolve(request)
+                : headerResolver.resolve(request);
     }
 }

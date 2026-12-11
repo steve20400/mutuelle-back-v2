@@ -15,20 +15,20 @@ import java.util.List;
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
-    /** Origines autorisées (variable CORS_ORIGINES, séparées par des virgules ; « * » = toutes). */
-    private final List<String> origines;
+    /** Origines autorisées (variable CORS_ALLOWED_ORIGINS, séparées par des virgules ; « * » = toutes). */
+    private final List<String> allowedOrigins;
 
-    public WebConfig(@Value("${mutuelle.cors.origines:*}") String origines) {
-        this.origines = Arrays.stream(origines.split(","))
+    public WebConfig(@Value("${app.cors.allowed-origins:*}") String allowedOrigins) {
+        this.allowedOrigins = Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
-                .filter(origine -> !origine.isEmpty())
+                .filter(origin -> !origin.isEmpty())
                 .toList();
     }
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping(Routes.API + "/**")
-                .allowedOriginPatterns(origines.toArray(String[]::new))
+                .allowedOriginPatterns(allowedOrigins.toArray(String[]::new))
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 .maxAge(3600);
@@ -37,7 +37,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(origines);
+        configuration.setAllowedOriginPatterns(allowedOrigins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setMaxAge(3600L);

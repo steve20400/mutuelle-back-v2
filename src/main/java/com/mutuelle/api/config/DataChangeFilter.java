@@ -20,7 +20,7 @@ public class DataChangeFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return path.startsWith(Routes.EVENEMENTS + "/")
+        return path.startsWith(Routes.EVENTS + "/")
                 || path.startsWith(Routes.HELLO)
                 || path.startsWith(Routes.SIMULATION + "/");
     }

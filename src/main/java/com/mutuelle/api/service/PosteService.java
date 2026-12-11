@@ -53,11 +53,11 @@ public class PosteService {
 
         // Les comptes du bureau sont partagés : sans cette vérification, n'importe qui
         // pouvait changer leur mot de passe ou leur identifiant et en bloquer l'accès.
-        boolean changeMotDePasse = updated.getMotDePasse() != null && !updated.getMotDePasse().trim().isEmpty();
-        boolean changeLogin = updated.getLogin() != null && !updated.getLogin().equalsIgnoreCase(existing.getLogin());
-        if (changeMotDePasse || changeLogin) {
-            String ancien = updated.getAncienMotDePasse();
-            if (ancien == null || ancien.isBlank() || !passwordService.matches(ancien, existing.getMotDePasse())) {
+        boolean passwordChanged = updated.getMotDePasse() != null && !updated.getMotDePasse().trim().isEmpty();
+        boolean loginChanged = updated.getLogin() != null && !updated.getLogin().equalsIgnoreCase(existing.getLogin());
+        if (passwordChanged || loginChanged) {
+            String currentPassword = updated.getAncienMotDePasse();
+            if (currentPassword == null || currentPassword.isBlank() || !passwordService.matches(currentPassword, existing.getMotDePasse())) {
                 throw new IllegalStateException(
                         "Le mot de passe actuel du poste est obligatoire, et doit être correct, pour changer son mot de passe ou son identifiant.");
             }

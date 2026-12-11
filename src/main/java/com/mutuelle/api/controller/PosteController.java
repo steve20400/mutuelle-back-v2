@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping(Routes.POSTES)
+@RequestMapping(Routes.POSITIONS)
 @CrossOrigin(origins = "*")
 public class PosteController {
 

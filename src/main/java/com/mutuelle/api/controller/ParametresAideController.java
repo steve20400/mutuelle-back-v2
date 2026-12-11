@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 
 @RestController
-@RequestMapping(Routes.AIDES_PARAMETRES)
+@RequestMapping(Routes.AID_SETTINGS)
 @CrossOrigin(origins = "*")
 public class ParametresAideController {
 

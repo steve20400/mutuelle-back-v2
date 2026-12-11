@@ -1,7 +1,7 @@
 package com.mutuelle.api.service;
 
 import com.mutuelle.api.dto.ExerciceCreationResponse;
-import com.mutuelle.api.dto.PartsRenflouement;
+import com.mutuelle.api.dto.ReplenishmentShares;
 import com.mutuelle.api.entity.Exercice;
 import com.mutuelle.api.entity.ParametresGeneraux;
 import com.mutuelle.api.repository.ExerciceRepository;
@@ -58,46 +58,46 @@ public class ExerciceService {
      * refait avec les effectifs et la caisse actuels. Vide sans exercice en cours :
      * rien n'est dû avant la prochaine ouverture, qui appliquera ses parts à tous.
      */
-    public Optional<PartsRenflouement> partsPourNouveauMembre() {
+    public Optional<ReplenishmentShares> sharesForNewMember() {
         return getExerciceEnCours().map(exercice -> {
             if (exercice.getPartInscription() != null && exercice.getPartSolidarite() != null) {
-                return new PartsRenflouement(exercice.getPartInscription(), exercice.getPartSolidarite());
+                return new ReplenishmentShares(exercice.getPartInscription(), exercice.getPartSolidarite());
             }
             long membresActifs = membreRepository.countByEtatNot("Inactif");
             if (membresActifs == 0) {
-                return new PartsRenflouement(BigDecimal.ZERO, BigDecimal.ZERO);
+                return new ReplenishmentShares(BigDecimal.ZERO, BigDecimal.ZERO);
             }
-            CalculRenflouement calcul = calculerRenflouement(
+            ReplenishmentCalculation calculation = computeReplenishment(
                     parametresGenerauxService.getParametres(), membreRepository.count(), membresActifs);
-            return new PartsRenflouement(calcul.partInscription(), calcul.partSolidarite());
+            return new ReplenishmentShares(calculation.registrationShare(), calculation.solidarityShare());
         });
     }
 
-    private record CalculRenflouement(BigDecimal cibleSolidarite, BigDecimal soldeCaisseSolidarite,
-                                      BigDecimal montantSolidarite, BigDecimal partSolidarite,
-                                      BigDecimal montantInscription, BigDecimal partInscription) {
+    private record ReplenishmentCalculation(BigDecimal solidarityTarget, BigDecimal solidarityFundBalance,
+                                      BigDecimal solidarityAmount, BigDecimal solidarityShare,
+                                      BigDecimal registrationAmount, BigDecimal registrationShare) {
     }
 
-    private CalculRenflouement calculerRenflouement(ParametresGeneraux parametres, long totalMembres, long membresActifs) {
-        BigDecimal nbActifs = BigDecimal.valueOf(membresActifs);
+    private ReplenishmentCalculation computeReplenishment(ParametresGeneraux settings, long totalMembers, long activeMembers) {
+        BigDecimal activeCount = BigDecimal.valueOf(activeMembers);
 
         // Renflouement caisse solidarités :
         // (montant_solidarité × total membres) − solde actuel de la caisse,
         // réparti entre les membres actifs.
-        BigDecimal cibleSolidarite = parametres.getMontantSolidarite()
-                .multiply(BigDecimal.valueOf(totalMembres));
-        BigDecimal soldeCaisseSolidarite = parametres.getCaisseSolidarites() != null
-                ? parametres.getCaisseSolidarites()
+        BigDecimal solidarityTarget = settings.getMontantSolidarite()
+                .multiply(BigDecimal.valueOf(totalMembers));
+        BigDecimal solidarityFundBalance = settings.getCaisseSolidarites() != null
+                ? settings.getCaisseSolidarites()
                 : BigDecimal.ZERO;
-        BigDecimal montantSolidarite = cibleSolidarite.subtract(soldeCaisseSolidarite).max(BigDecimal.ZERO);
+        BigDecimal solidarityAmount = solidarityTarget.subtract(solidarityFundBalance).max(BigDecimal.ZERO);
 
         // Renflouement caisse inscriptions : (mensualité × nb mois) + complément + forfait,
         // réparti entre les membres actifs uniquement.
-        BigDecimal montantInscription = parametres.getMontantRenflouementInscription();
+        BigDecimal registrationAmount = settings.getMontantRenflouementInscription();
 
-        return new CalculRenflouement(cibleSolidarite, soldeCaisseSolidarite,
-                montantSolidarite, montantSolidarite.divide(nbActifs, 0, RoundingMode.CEILING),
-                montantInscription, montantInscription.divide(nbActifs, 0, RoundingMode.CEILING));
+        return new ReplenishmentCalculation(solidarityTarget, solidarityFundBalance,
+                solidarityAmount, solidarityAmount.divide(activeCount, 0, RoundingMode.CEILING),
+                registrationAmount, registrationAmount.divide(activeCount, 0, RoundingMode.CEILING));
     }
 
     public ExerciceCreationResponse ouvrirExercice(boolean force) {
@@ -121,13 +121,13 @@ public class ExerciceService {
                     "Aucun membre actif pour répartir les renflouements d'inscription et de solidarité.");
         }
 
-        CalculRenflouement calcul = calculerRenflouement(parametres, totalMembres, membresActifs);
-        BigDecimal cibleSolidarite = calcul.cibleSolidarite();
-        BigDecimal soldeCaisseSolidarite = calcul.soldeCaisseSolidarite();
-        BigDecimal montantRenflouementSolidarite = calcul.montantSolidarite();
-        BigDecimal partSolidarite = calcul.partSolidarite();
-        BigDecimal montantRenflouementInscription = calcul.montantInscription();
-        BigDecimal partInscription = calcul.partInscription();
+        ReplenishmentCalculation calculation = computeReplenishment(parametres, totalMembres, membresActifs);
+        BigDecimal cibleSolidarite = calculation.solidarityTarget();
+        BigDecimal soldeCaisseSolidarite = calculation.solidarityFundBalance();
+        BigDecimal montantRenflouementSolidarite = calculation.solidarityAmount();
+        BigDecimal partSolidarite = calculation.solidarityShare();
+        BigDecimal montantRenflouementInscription = calculation.registrationAmount();
+        BigDecimal partInscription = calculation.registrationShare();
 
         if (partSolidarite.compareTo(BigDecimal.ZERO) > 0) {
             membreRepository.appliquerPartSolidariteOuvertureExercice(partSolidarite);

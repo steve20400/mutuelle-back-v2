@@ -25,51 +25,51 @@ import java.util.List;
 
 /** Clé, encodeur et décodeur des jetons JWT signés en HS256. */
 @Configuration
-@EnableConfigurationProperties(ProprietesJwt.class)
+@EnableConfigurationProperties(JwtProperties.class)
 @Slf4j
 public class JwtConfig {
 
     /** Valeur de la revendication « usage » d'un jeton d'accès. */
-    public static final String USAGE_ACCES = "acces";
+    public static final String ACCESS_USAGE = "access";
 
     /** Valeur de la revendication « usage » d'un jeton de renouvellement. */
-    public static final String USAGE_RENOUVELLEMENT = "renouvellement";
+    public static final String REFRESH_USAGE = "refresh";
 
     @Bean
-    public SecretKey cleJwt(ProprietesJwt proprietes) {
-        byte[] octets;
-        if (proprietes.secret() == null || proprietes.secret().isBlank()) {
-            octets = new byte[32];
-            new SecureRandom().nextBytes(octets);
-            log.warn("[SECURITE] SECURITE_JWT_SECRET absent : clé aléatoire générée, "
+    public SecretKey jwtKey(JwtProperties properties) {
+        byte[] keyBytes;
+        if (properties.secret() == null || properties.secret().isBlank()) {
+            keyBytes = new byte[32];
+            new SecureRandom().nextBytes(keyBytes);
+            log.warn("[SECURITE] SECURITY_JWT_SECRET absent : clé aléatoire générée, "
                     + "les jetons délivrés ne survivront pas à un redémarrage.");
         } else {
-            octets = proprietes.secret().getBytes(StandardCharsets.UTF_8);
-            if (octets.length < 32) {
-                throw new IllegalStateException("SECURITE_JWT_SECRET doit contenir au moins 32 octets (HS256).");
+            keyBytes = properties.secret().getBytes(StandardCharsets.UTF_8);
+            if (keyBytes.length < 32) {
+                throw new IllegalStateException("SECURITY_JWT_SECRET doit contenir au moins 32 octets (HS256).");
             }
         }
-        return new SecretKeySpec(octets, "HmacSHA256");
+        return new SecretKeySpec(keyBytes, "HmacSHA256");
     }
 
     @Bean
-    public JwtEncoder jwtEncoder(SecretKey cleJwt) {
-        return new NimbusJwtEncoder(new ImmutableSecret<SecurityContext>(cleJwt));
+    public JwtEncoder jwtEncoder(SecretKey jwtKey) {
+        return new NimbusJwtEncoder(new ImmutableSecret<SecurityContext>(jwtKey));
     }
 
     /** Décodeur des requêtes : seuls les jetons d'accès sont acceptés, jamais ceux de renouvellement. */
     @Bean
-    public JwtDecoder jwtDecoder(SecretKey cleJwt) {
-        return decodeur(cleJwt, USAGE_ACCES);
+    public JwtDecoder jwtDecoder(SecretKey jwtKey) {
+        return decoder(jwtKey, ACCESS_USAGE);
     }
 
     /** Décodeur qui vérifie la signature, les dates et l'usage attendu du jeton. */
-    public static NimbusJwtDecoder decodeur(SecretKey cle, String usage) {
-        NimbusJwtDecoder decodeur = NimbusJwtDecoder.withSecretKey(cle).macAlgorithm(MacAlgorithm.HS256).build();
-        List<OAuth2TokenValidator<Jwt>> validateurs = List.of(
+    public static NimbusJwtDecoder decoder(SecretKey key, String usage) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        List<OAuth2TokenValidator<Jwt>> validators = List.of(
                 JwtValidators.createDefault(),
                 new JwtClaimValidator<String>("usage", usage::equals));
-        decodeur.setJwtValidator(new DelegatingOAuth2TokenValidator<>(validateurs));
-        return decodeur;
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(validators));
+        return decoder;
     }
 }

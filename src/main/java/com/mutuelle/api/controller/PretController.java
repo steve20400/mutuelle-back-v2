@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping(Routes.PRETS)
+@RequestMapping(Routes.LOANS)
 @CrossOrigin(origins = "*")
 public class PretController {
 

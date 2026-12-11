@@ -98,28 +98,28 @@ public class DataChangeNotifier {
             scopes.add(DataChangeScope.all);
             return new ArrayList<>(scopes);
         }
-        if (path.startsWith(Routes.MEMBRES)) {
+        if (path.startsWith(Routes.MEMBERS)) {
             scopes.add(DataChangeScope.membres);
-        } else if (path.startsWith(Routes.VERSEMENTS)) {
+        } else if (path.startsWith(Routes.PAYMENTS)) {
             scopes.add(DataChangeScope.versements);
             scopes.add(DataChangeScope.membres);
-        } else if (path.startsWith(Routes.SORTIES) || path.contains("/sorties")) {
+        } else if (path.startsWith(Routes.DISBURSEMENTS) || path.contains("/sorties")) {
             scopes.add(DataChangeScope.sorties);
             scopes.add(DataChangeScope.membres);
             scopes.add(DataChangeScope.prets);
-        } else if (path.startsWith(Routes.REMBOURSEMENTS)) {
+        } else if (path.startsWith(Routes.REPAYMENTS)) {
             scopes.add(DataChangeScope.remboursements);
             scopes.add(DataChangeScope.membres);
             scopes.add(DataChangeScope.prets);
-        } else if (path.startsWith(Routes.PRETS)) {
+        } else if (path.startsWith(Routes.LOANS)) {
             scopes.add(DataChangeScope.prets);
             scopes.add(DataChangeScope.membres);
-        } else if (path.startsWith(Routes.EXERCICES)) {
+        } else if (path.startsWith(Routes.FISCAL_YEARS)) {
             scopes.add(DataChangeScope.exercices);
             scopes.add(DataChangeScope.membres);
-        } else if (path.startsWith(Routes.PARAMETRES)
-                || path.startsWith(Routes.AIDES_PARAMETRES)
-                || path.startsWith(Routes.POSTES)) {
+        } else if (path.startsWith(Routes.SETTINGS)
+                || path.startsWith(Routes.AID_SETTINGS)
+                || path.startsWith(Routes.POSITIONS)) {
             scopes.add(DataChangeScope.parametres);
         } else {
             scopes.add(DataChangeScope.all);

@@ -3,7 +3,7 @@ package com.mutuelle.api.controller;
 import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.LoginRequest;
 import com.mutuelle.api.dto.LoginResponse;
-import com.mutuelle.api.dto.RenouvellementRequest;
+import com.mutuelle.api.dto.RefreshTokenRequest;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.entity.Poste;
 import com.mutuelle.api.service.JwtService;
@@ -35,13 +35,13 @@ public class AuthController {
     public ResponseEntity<LoginResponse> loginMembre(@Valid @RequestBody LoginRequest request) {
         Optional<Membre> membreOpt = membreService.loginMembre(request.getLogin(), request.getPassword());
         if (membreOpt.isPresent()) {
-            JwtService.Jetons jetons = jwtService.pourMembre(membreOpt.get());
+            JwtService.TokenPair tokens = jwtService.forMember(membreOpt.get());
             return ResponseEntity.ok(LoginResponse.builder()
                     .success(true)
                     .message("Connexion réussie en tant que membre")
                     .data(membreOpt.get())
-                    .token(jetons.acces())
-                    .refreshToken(jetons.renouvellement())
+                    .token(tokens.accessToken())
+                    .refreshToken(tokens.refreshToken())
                     .build());
         }
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(LoginResponse.builder()
@@ -54,13 +54,13 @@ public class AuthController {
     public ResponseEntity<LoginResponse> loginAdministration(@Valid @RequestBody LoginRequest request) {
         Optional<Poste> posteOpt = posteService.loginAdministration(request.getLogin(), request.getPassword());
         if (posteOpt.isPresent()) {
-            JwtService.Jetons jetons = jwtService.pourPoste(posteOpt.get());
+            JwtService.TokenPair tokens = jwtService.forPosition(posteOpt.get());
             return ResponseEntity.ok(LoginResponse.builder()
                     .success(true)
                     .message("Connexion réussie au compte à responsabilité : " + posteOpt.get().getIntitule())
                     .data(posteOpt.get())
-                    .token(jetons.acces())
-                    .refreshToken(jetons.renouvellement())
+                    .token(tokens.accessToken())
+                    .refreshToken(tokens.refreshToken())
                     .build());
         }
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(LoginResponse.builder()
@@ -70,13 +70,13 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<LoginResponse> renouveler(@Valid @RequestBody RenouvellementRequest request) {
-        return jwtService.renouveler(request.getRefreshToken())
-                .map(jetons -> ResponseEntity.ok(LoginResponse.builder()
+    public ResponseEntity<LoginResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return jwtService.refresh(request.getRefreshToken())
+                .map(tokens -> ResponseEntity.ok(LoginResponse.builder()
                         .success(true)
                         .message("Jetons renouvelés")
-                        .token(jetons.acces())
-                        .refreshToken(jetons.renouvellement())
+                        .token(tokens.accessToken())
+                        .refreshToken(tokens.refreshToken())
                         .build()))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(LoginResponse.builder()
                         .success(false)
