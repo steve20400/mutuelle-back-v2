@@ -1,0 +1,68 @@
+package com.mutuelle.api.config;
+
+/**
+ * Table des routes de l'API : chaque adresse de base n'est écrite qu'ici.
+ *
+ * <p>Les contrôleurs s'y rattachent par {@code @RequestMapping(Routes.MEMBRES)}, puis
+ * déclarent leurs sous-chemins ({@code /{id}}, {@code /en-attente}…). La sécurité, le
+ * CORS, la documentation Swagger et les notifications temps réel utilisent les mêmes
+ * constantes : renommer une route se fait en un seul endroit.</p>
+ *
+ * <p>La liste détaillée de toutes les routes, méthode par méthode, est publiée par Swagger
+ * ({@code /swagger-ui.html}) et récapitulée dans docs/ROUTES-API.md.</p>
+ */
+public final class Routes {
+
+    private Routes() {
+    }
+
+    /** Préfixe commun à toutes les routes de l'API. */
+    public static final String API = "/api";
+
+    // -------------------------------------------------------------------------
+    // 1. Santé et documentation
+    // -------------------------------------------------------------------------
+    /** Sonde de santé, utilisée par l'application mobile pour réveiller le serveur. */
+    public static final String HELLO = API + "/hello";
+    public static final String SWAGGER_UI = "/swagger-ui/**";
+    public static final String SWAGGER_PAGE = "/swagger-ui.html";
+    public static final String OPENAPI = "/v3/api-docs/**";
+
+    // -------------------------------------------------------------------------
+    // 2. Authentification
+    // -------------------------------------------------------------------------
+    public static final String AUTH = API + "/auth";
+
+    // -------------------------------------------------------------------------
+    // 3. Membres
+    // -------------------------------------------------------------------------
+    public static final String MEMBRES = API + "/membres";
+
+    // -------------------------------------------------------------------------
+    // 4. Entrées d'argent : versements
+    // -------------------------------------------------------------------------
+    public static final String VERSEMENTS = API + "/versements";
+
+    // -------------------------------------------------------------------------
+    // 5. Sorties d'argent : demandes, prêts, remboursements
+    // -------------------------------------------------------------------------
+    public static final String SORTIES = API + "/sorties";
+    public static final String PRETS = API + "/prets";
+    public static final String REMBOURSEMENTS = API + "/remboursements";
+
+    // -------------------------------------------------------------------------
+    // 6. Administration de la mutuelle
+    // -------------------------------------------------------------------------
+    public static final String EXERCICES = API + "/exercices";
+    public static final String PARAMETRES = API + "/parametres";
+    public static final String AIDES_PARAMETRES = API + "/aides-parametres";
+    public static final String POSTES = API + "/postes";
+
+    // -------------------------------------------------------------------------
+    // 7. Temps réel et outils de démonstration
+    // -------------------------------------------------------------------------
+    /** Flux d'événements (SSE) qui prévient les écrans ouverts d'un changement de données. */
+    public static final String EVENEMENTS = API + "/events";
+    /** Horloge simulée, pour tester les échéances sans attendre. */
+    public static final String SIMULATION = API + "/simulation";
+}

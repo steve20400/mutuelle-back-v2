@@ -1,0 +1,134 @@
+# Routes de l'API Mutuelle
+
+Fichier généré par `scripts/lister-routes.py` à partir du code : ne pas modifier à la main.
+Adresses de base : `src/main/java/com/mutuelle/api/config/Routes.java`.
+Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
+
+**62 routes.**
+
+## Auth
+
+| Méthode | Route |
+|---|---|
+| POST | `/api/auth/login-administration` |
+| POST | `/api/auth/login-membre` |
+| POST | `/api/auth/refresh` |
+
+## Exercice
+
+| Méthode | Route |
+|---|---|
+| GET | `/api/exercices` |
+| POST | `/api/exercices/cloturer` |
+| GET | `/api/exercices/en-cours` |
+| POST | `/api/exercices/ouvrir` |
+| POST | `/api/exercices/ouvrir-force` |
+
+## Hello
+
+| Méthode | Route |
+|---|---|
+| GET | `/api/hello` |
+
+## Membre
+
+| Méthode | Route |
+|---|---|
+| GET | `/api/membres` |
+| POST | `/api/membres` |
+| GET | `/api/membres/{id}` |
+| PUT | `/api/membres/{id}` |
+| POST | `/api/membres/{id}/modifier-mot-de-passe` |
+
+## ParametresAide
+
+| Méthode | Route |
+|---|---|
+| GET | `/api/aides-parametres` |
+| POST | `/api/aides-parametres` |
+| DELETE | `/api/aides-parametres/{id}` |
+| PUT | `/api/aides-parametres/{id}` |
+
+## Parametres
+
+| Méthode | Route |
+|---|---|
+| GET | `/api/parametres` |
+| PUT | `/api/parametres` |
+| GET | `/api/parametres/montant-inscription` |
+| GET | `/api/parametres/montant-solidarite` |
+
+## Poste
+
+| Méthode | Route |
+|---|---|
+| GET | `/api/postes` |
+| GET | `/api/postes/occupant/{intitule}` |
+| GET | `/api/postes/{id}` |
+| PUT | `/api/postes/{id}` |
+
+## Pret
+
+| Méthode | Route |
+|---|---|
+| GET | `/api/prets` |
+| POST | `/api/prets/verifier-echeances` |
+| POST | `/api/prets/{id}/appliquer-penalite` |
+| GET | `/api/prets/{id}/remboursements` |
+
+## Remboursement
+
+| Méthode | Route |
+|---|---|
+| POST | `/api/remboursements` |
+| GET | `/api/remboursements/en-attente` |
+| POST | `/api/remboursements/{id}/refuser` |
+| POST | `/api/remboursements/{id}/valider` |
+
+## Simulation
+
+| Méthode | Route |
+|---|---|
+| DELETE | `/api/simulation/horloge` |
+| GET | `/api/simulation/horloge` |
+| POST | `/api/simulation/horloge` |
+
+## Sortie
+
+| Méthode | Route |
+|---|---|
+| GET | `/api/membres/{membreId}/eligible-aide` |
+| GET | `/api/membres/{membreId}/eligible-pret` |
+| GET | `/api/membres/{membreId}/prets` |
+| GET | `/api/membres/{membreId}/solde-total` |
+| GET | `/api/membres/{membreId}/sorties` |
+| GET | `/api/sorties` |
+| POST | `/api/sorties/demande-aide` |
+| POST | `/api/sorties/demande-pret` |
+| POST | `/api/sorties/demande-retrait` |
+| GET | `/api/sorties/en-attente-sg` |
+| GET | `/api/sorties/en-attente-tr` |
+| POST | `/api/sorties/{id}/accepter-sg` |
+| POST | `/api/sorties/{id}/accepter-tr` |
+| POST | `/api/sorties/{id}/confirmer-membre` |
+| POST | `/api/sorties/{id}/refuser-sg` |
+| POST | `/api/sorties/{id}/refuser-tr` |
+
+## Sse
+
+| Méthode | Route |
+|---|---|
+| GET | `/api/events/stream` |
+
+## Versement
+
+| Méthode | Route |
+|---|---|
+| GET | `/api/versements` |
+| GET | `/api/versements/en-attente` |
+| POST | `/api/versements/epargne` |
+| POST | `/api/versements/inscription` |
+| GET | `/api/versements/membre/{membreId}` |
+| POST | `/api/versements/solidarite` |
+| POST | `/api/versements/{id}/accepter` |
+| POST | `/api/versements/{id}/refuser` |

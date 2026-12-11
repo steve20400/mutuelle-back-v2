@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.dto.RemboursementRequest;
 import com.mutuelle.api.entity.Remboursement;
@@ -13,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/remboursements")
+@RequestMapping(Routes.REMBOURSEMENTS)
 @CrossOrigin(origins = "*")
 public class RemboursementController {
 

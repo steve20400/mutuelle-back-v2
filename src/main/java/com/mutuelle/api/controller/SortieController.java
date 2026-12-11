@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.DemandeAideRequest;
 import com.mutuelle.api.dto.DemandePretRequest;
 import com.mutuelle.api.dto.DemandeRetraitRequest;
@@ -17,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping(Routes.API)
 @CrossOrigin(origins = "*")
 public class SortieController {
 

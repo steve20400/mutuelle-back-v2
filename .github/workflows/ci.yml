@@ -3,9 +3,11 @@ name: Build et demarrage du backend
 # Verifie trois choses, entierement sur les serveurs de GitHub :
 #   1. le projet compile avec le meme JDK que l'image Docker (Java 21),
 #   2. l'application demarre reellement sur MySQL 8.4 (meme version que la
-#      base Aiven de production) et Flyway applique
-#      toutes les migrations de src/main/resources/db/migration,
+#      base Aiven de production) ; Flyway applique le schema (db/migration)
+#      puis les donnees de test fictives (db/donnees-de-test),
 #   3. l'image Docker se construit, ce qui est exactement ce que fait Render.
+# Deux autres travaux verifient la mise a jour de la production (sans les
+# fichiers de donnees reelles) et l'environnement Docker complet (installateur).
 #
 # Le diagnostic est recopie dans le resume de l'execution, lisible sans se
 # connecter, ce qui evite d'avoir a ouvrir les journaux detailles.
@@ -63,6 +65,7 @@ jobs:
           DB_NAME: mutuelle_ci
           DB_USER: mutuelle_ci
           DB_PASSWORD: mutuelle_ci
+          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/donnees-de-test
         run: |
           java -jar target/*.jar > demarrage.log 2>&1 &
           echo $! > app.pid
@@ -101,6 +104,11 @@ jobs:
           }
           echo "| Verification | Attendu | Obtenu |" > fumee.md
           echo "|---|---|---|" >> fumee.md
+          # Donnees de test fictives chargees par Flyway (db/donnees-de-test)
+          verifier "membres de test charges" 10 "$(curl -s $API/api/membres | jq '[.[] | select(.couriel | endswith("@mutuelle.test"))] | length')"
+          verifier "connexion d'un membre de test" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"ernest.mballa@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre)"
+          verifier "connexion du tresorier de test" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"tresorier@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration)"
+          verifier "versements en attente de test" 2 "$(curl -s $API/api/versements/en-attente | jq 'length')"
           membre=$(curl -s -H 'Content-Type: application/json' \
             -d '{"nom":"Fumee","prenom":"Test","couriel":"fumee@ci.test","telephone":"699000001"}' $API/api/membres)
           id=$(echo "$membre" | jq -r '.id')
@@ -127,7 +135,7 @@ jobs:
           verifier "pret : plus de refus pour la solidarite" "0" "$(curl -s $API/api/membres/$id/eligible-pret | jq -r '.message' | grep -ci solidarit)"
           # Postes du bureau : changer le mot de passe ou l'identifiant exige le mot de passe actuel
           # (les comptes partages avaient ete bloques par un changement anonyme pendant la campagne).
-          # Les postes viennent de la migration V16 : a adapter quand les donnees seront sorties du depot (F1-06).
+          # Les postes viennent des donnees de test fictives (db/donnees-de-test).
           poste=$(curl -s $API/api/postes | jq -c '.[0] | {id, intitule, description, login, membre: {id: .membre.id}}')
           poste_id=$(echo "$poste" | jq -r '.id')
           maj_poste() { curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' -d "$(echo "$poste" | jq -c ". + $1")" "$API/api/postes/$poste_id"; }
@@ -135,6 +143,18 @@ jobs:
           verifier "poste : ancien mot de passe faux refuse" 400 "$(maj_poste '{"motDePasse":"nouveau-ci-123","ancienMotDePasse":"faux"}')"
           verifier "poste : identifiant change sans mot de passe refuse" 400 "$(maj_poste '{"login":"autre@ci.test"}')"
           verifier "poste : description modifiable seule" 200 "$(maj_poste '{"description":"Poste verifie par la CI"}')"
+          # Port occupe : une seconde instance, sans port impose, doit se replier sur le suivant (8090)
+          SERVER_PORTS=8080,8090 java -jar target/*.jar > second.log 2>&1 &
+          second=$!
+          code_second=000
+          for i in $(seq 1 60); do
+            code_second=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8090/api/hello || true)
+            [ "$code_second" = "200" ] && break
+            kill -0 "$second" 2>/dev/null || break
+            sleep 3
+          done
+          verifier "8080 occupe : repli automatique sur 8090" 200 "$code_second"
+          kill "$second" 2>/dev/null || true
           { echo "## Tests de fumee"; echo; cat fumee.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$echecs" -eq 0 ] || { echo "::error::$echecs verification(s) en echec"; exit 1; }
 
@@ -148,6 +168,7 @@ jobs:
           DB_PASSWORD: mutuelle_ci
           SECURITE_JWT_OBLIGATOIRE: "true"
           SECURITE_JWT_SECRET: valeur-de-test-uniquement-pour-l-integration-continue
+          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/donnees-de-test
         run: |
           # Redemarrage de l'API avec le jeton obligatoire
           kill "$(cat app.pid)" 2>/dev/null || true
@@ -169,7 +190,7 @@ jobs:
           echo "|---|---|---|" >> securite.md
           verifier "liste des membres sans jeton" 401 "$(code $API/api/membres)"
           sg=$(curl -s -H 'Content-Type: application/json' \
-            -d '{"login":"secretaire_general@mutuelle.cm","password":"MonMot2Passe!"}' $API/api/auth/login-administration)
+            -d '{"login":"secretaire.general@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration)
           jeton_sg=$(echo "$sg" | jq -r '.token // empty')
           verifier "jeton a la connexion du bureau" true "$([ -n "$jeton_sg" ] && echo true || echo false)"
           verifier "liste des membres avec le jeton du bureau" 200 "$(code -H "Authorization: Bearer $jeton_sg" $API/api/membres)"
@@ -220,3 +241,123 @@ jobs:
 
       - name: Construire l'image Docker
         run: docker build -t mutuelle-back-v2 .
+
+  # La production a deja applique V16 a V20 (reprise des donnees reelles), dont les
+  # fichiers ne sont plus charges. Ce travail rejoue ce cas sur une base jetable :
+  # demarrage avec l'ancien jeu de migrations, puis avec la configuration de production.
+  # Seuls des codes HTTP sont controles : aucune donnee n'est lue ni affichee.
+  mise-a-jour-production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: mutuelle_prod_simulee
+          MYSQL_USER: mutuelle_ci
+          MYSQL_PASSWORD: mutuelle_ci
+          MYSQL_ROOT_PASSWORD: racine_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pracine_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: mutuelle_prod_simulee
+      DB_USER: mutuelle_ci
+      DB_PASSWORD: mutuelle_ci
+      PORT: 8080
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v5
+
+      - name: Installer le JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Compiler le jar
+        run: mvn -B -q -DskipTests package
+
+      - name: Etat actuel de la production (V1 a V21, reprise comprise)
+        env:
+          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/donnees-reelles
+        run: |
+          java -jar target/*.jar > avant.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 100); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello)" = "200" ] && break
+            kill -0 $pid 2>/dev/null || { grep -E "Caused by|FAILED" avant.log | tail -5; exit 1; }
+            sleep 3
+          done
+          kill $pid; sleep 5
+
+      - name: Redemarrage avec la configuration de production
+        run: |
+          # Aucun FLYWAY_LOCATIONS : valeur par defaut, schema seul (comme sur Render)
+          java -jar target/*.jar > apres.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 100); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello)" = "200" ]; then
+              echo "## Mise a jour de la production" >> "$GITHUB_STEP_SUMMARY"
+              echo "Demarrage reussi sans les fichiers V16 a V20 (migrations deja appliquees acceptees)." >> "$GITHUB_STEP_SUMMARY"
+              kill $pid
+              exit 0
+            fi
+            if ! kill -0 $pid 2>/dev/null; then
+              cause=$(grep -E "Caused by|APPLICATION FAILED|Validate failed|Detected" apres.log | grep -v "^[[:space:]]*at " | tail -4 | cut -c1-280 | tr '\n' ' ')
+              echo "::error title=Mise a jour de la production::$cause"
+              exit 1
+            fi
+            sleep 3
+          done
+          echo "::error::l'API n'a pas redemarre en 300 secondes"
+          exit 1
+
+  # Environnement de developpement complet, lance comme le ferait un etudiant :
+  # scripts/installer.sh, avec le port 8080 deja occupe pour verifier le repli.
+  environnement-docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v5
+
+      - name: Occuper le port 8080 avant l'installation
+        run: |
+          python3 -m http.server 8080 > /dev/null 2>&1 &
+          sleep 2
+
+      - name: Installation complete en une commande
+        run: ./scripts/installer.sh
+
+      - name: Verifications
+        run: |
+          echecs=0
+          verifier() {
+            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "ECHEC   $1 : attendu $2, obtenu $3"; echecs=$((echecs + 1)); fi
+            echo "| $1 | $2 | $3 |" >> docker.md
+          }
+          echo "| Verification | Attendu | Obtenu |" > docker.md
+          echo "|---|---|---|" >> docker.md
+          port=$(grep -E '^API_PORT=' .env | cut -d= -f2)
+          verifier "port de l'API (8080 occupe)" 8090 "$port"
+          verifier "API joignable" 200 "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:$port/api/hello)"
+          verifier "documentation Swagger" 200 "$(curl -s -o /dev/null -w '%{http_code}' -L http://localhost:$port/swagger-ui.html)"
+          verifier "connexion du secretaire general de test" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"secretaire.general@mutuelle.test","password":"Test2026!"}' http://localhost:$port/api/auth/login-administration)"
+          verifier "Adminer joignable" 200 "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:$(grep -E '^ADMINER_PORT=' .env | cut -d= -f2))"
+          verifier "conteneur de l'API en bonne sante" healthy "$(for i in $(seq 1 20); do s=$(docker inspect -f '{{.State.Health.Status}}' mutuelle-api); [ "$s" = healthy ] && break; sleep 5; done; echo $s)"
+          verifier "cle JWT generee" true "$([ -n "$(grep -E '^SECURITE_JWT_SECRET=' .env | cut -d= -f2)" ] && echo true || echo false)"
+          ./scripts/installer.sh --arreter
+          verifier "arret de l'environnement" 0 "$(docker compose ps -q | wc -l)"
+          { echo "## Environnement Docker (scripts/installer.sh)"; echo; cat docker.md; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$echecs" -eq 0 ] || { docker compose logs --tail 60 api || true; exit 1; }

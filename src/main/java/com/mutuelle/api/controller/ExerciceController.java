@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.ExerciceCreationResponse;
 import com.mutuelle.api.entity.Exercice;
 import com.mutuelle.api.service.ExerciceService;
@@ -10,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/exercices")
+@RequestMapping(Routes.EXERCICES)
 @CrossOrigin(origins = "*")
 public class ExerciceController {
 

@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.entity.ParametresAide;
 import com.mutuelle.api.repository.ParametresAideRepository;
@@ -13,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 
 @RestController
-@RequestMapping("/api/aides-parametres")
+@RequestMapping(Routes.AIDES_PARAMETRES)
 @CrossOrigin(origins = "*")
 public class ParametresAideController {
 

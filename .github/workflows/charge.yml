@@ -58,6 +58,7 @@ jobs:
             --cpus "${{ matrix.config.cpus }}" --memory "${{ matrix.config.memoire }}" \
             -e DB_HOST=127.0.0.1 -e DB_PORT=3306 -e DB_NAME=mutuelle_ci \
             -e DB_USER=mutuelle_ci -e DB_PASSWORD=mutuelle_ci \
+            -e FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/donnees-de-test \
             -e JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 \
             mutuelle-back
           for i in $(seq 1 150); do

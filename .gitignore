@@ -33,3 +33,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Kit portable (fabriqué par scripts/exporter-kit.sh) ###
+kit/

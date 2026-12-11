@@ -49,38 +49,38 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST,
-                        "/api/auth/login-membre", "/api/auth/login-administration", "/api/auth/refresh").permitAll()
-                .requestMatchers("/api/hello", "/error", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        Routes.AUTH + "/login-membre", Routes.AUTH + "/login-administration", Routes.AUTH + "/refresh").permitAll()
+                .requestMatchers(Routes.HELLO, "/error", Routes.SWAGGER_UI, Routes.SWAGGER_PAGE, Routes.OPENAPI).permitAll()
 
                 // Membres : création par le secrétaire général, liste pour le bureau,
                 // fiche et données personnelles pour le membre lui-même ou le bureau.
-                .requestMatchers(HttpMethod.POST, "/api/membres").hasRole(SG)
-                .requestMatchers(HttpMethod.GET, "/api/membres").hasAnyRole(BUREAU)
-                .requestMatchers(HttpMethod.POST, "/api/membres/{membreId}/modifier-mot-de-passe").access(proprietaireOu())
-                .requestMatchers(HttpMethod.PUT, "/api/membres/{membreId}").access(proprietaireOu(SG))
-                .requestMatchers("/api/membres/{membreId}", "/api/membres/{membreId}/**").access(proprietaireOu(BUREAU))
-                .requestMatchers(HttpMethod.GET, "/api/versements/membre/{membreId}").access(proprietaireOu(BUREAU))
+                .requestMatchers(HttpMethod.POST, Routes.MEMBRES).hasRole(SG)
+                .requestMatchers(HttpMethod.GET, Routes.MEMBRES).hasAnyRole(BUREAU)
+                .requestMatchers(HttpMethod.POST, Routes.MEMBRES + "/{membreId}/modifier-mot-de-passe").access(proprietaireOu())
+                .requestMatchers(HttpMethod.PUT, Routes.MEMBRES + "/{membreId}").access(proprietaireOu(SG))
+                .requestMatchers(Routes.MEMBRES + "/{membreId}", Routes.MEMBRES + "/{membreId}/**").access(proprietaireOu(BUREAU))
+                .requestMatchers(HttpMethod.GET, Routes.VERSEMENTS + "/membre/{membreId}").access(proprietaireOu(BUREAU))
 
                 // Exercices, paramètres, types d'aides, postes, horloge : écriture par le secrétaire général.
-                .requestMatchers(HttpMethod.POST, "/api/exercices/**", "/api/aides-parametres", "/api/simulation/horloge").hasRole(SG)
-                .requestMatchers(HttpMethod.PUT, "/api/parametres", "/api/aides-parametres/**", "/api/postes/**").hasRole(SG)
-                .requestMatchers(HttpMethod.DELETE, "/api/aides-parametres/**", "/api/simulation/horloge").hasRole(SG)
+                .requestMatchers(HttpMethod.POST, Routes.EXERCICES + "/**", Routes.AIDES_PARAMETRES, Routes.SIMULATION + "/horloge").hasRole(SG)
+                .requestMatchers(HttpMethod.PUT, Routes.PARAMETRES, Routes.AIDES_PARAMETRES + "/**", Routes.POSTES + "/**").hasRole(SG)
+                .requestMatchers(HttpMethod.DELETE, Routes.AIDES_PARAMETRES + "/**", Routes.SIMULATION + "/horloge").hasRole(SG)
 
                 // Circuit des sorties : premier niveau secrétaire général, second niveau trésorier.
-                .requestMatchers("/api/sorties/en-attente-sg", "/api/sorties/*/accepter-sg", "/api/sorties/*/refuser-sg").hasRole(SG)
-                .requestMatchers("/api/sorties/en-attente-tr", "/api/sorties/*/accepter-tr", "/api/sorties/*/refuser-tr").hasRole(TR)
+                .requestMatchers(Routes.SORTIES + "/en-attente-sg", Routes.SORTIES + "/*/accepter-sg", Routes.SORTIES + "/*/refuser-sg").hasRole(SG)
+                .requestMatchers(Routes.SORTIES + "/en-attente-tr", Routes.SORTIES + "/*/accepter-tr", Routes.SORTIES + "/*/refuser-tr").hasRole(TR)
 
                 // Validation des versements et des remboursements par le trésorier.
-                .requestMatchers("/api/versements/*/accepter", "/api/versements/*/refuser").hasRole(TR)
-                .requestMatchers(HttpMethod.GET, "/api/versements/en-attente").hasAnyRole(TR, SG)
-                .requestMatchers("/api/remboursements/en-attente", "/api/remboursements/*/valider", "/api/remboursements/*/refuser").hasRole(TR)
+                .requestMatchers(Routes.VERSEMENTS + "/*/accepter", Routes.VERSEMENTS + "/*/refuser").hasRole(TR)
+                .requestMatchers(HttpMethod.GET, Routes.VERSEMENTS + "/en-attente").hasAnyRole(TR, SG)
+                .requestMatchers(Routes.REMBOURSEMENTS + "/en-attente", Routes.REMBOURSEMENTS + "/*/valider", Routes.REMBOURSEMENTS + "/*/refuser").hasRole(TR)
 
                 // Prêts : pénalités par le secrétaire général, échéances par le secrétaire général ou le président.
-                .requestMatchers("/api/prets/*/appliquer-penalite").hasRole(SG)
-                .requestMatchers("/api/prets/verifier-echeances").hasAnyRole(SG, PRESIDENT)
+                .requestMatchers(Routes.PRETS + "/*/appliquer-penalite").hasRole(SG)
+                .requestMatchers(Routes.PRETS + "/verifier-echeances").hasAnyRole(SG, PRESIDENT)
 
                 // Listes globales : bureau uniquement.
-                .requestMatchers(HttpMethod.GET, "/api/versements", "/api/sorties", "/api/prets").hasAnyRole(BUREAU)
+                .requestMatchers(HttpMethod.GET, Routes.VERSEMENTS, Routes.SORTIES, Routes.PRETS).hasAnyRole(BUREAU)
 
                 // Le reste (demandes du membre, paramètres en lecture, flux temps réel…) : utilisateur connecté.
                 .anyRequest().authenticated())
@@ -128,7 +128,7 @@ public class SecurityConfig {
         DefaultBearerTokenResolver entete = new DefaultBearerTokenResolver();
         DefaultBearerTokenResolver parametre = new DefaultBearerTokenResolver();
         parametre.setAllowUriQueryParameter(true);
-        return requete -> "/api/events/stream".equals(requete.getRequestURI())
+        return requete -> (Routes.EVENEMENTS + "/stream").equals(requete.getRequestURI())
                 ? parametre.resolve(requete)
                 : entete.resolve(requete);
     }
