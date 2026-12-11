@@ -94,10 +94,15 @@ public class ChoixDuPort implements ApplicationListener<ApplicationEnvironmentPr
         return ports;
     }
 
-    /** Un port est libre si l'on peut s'y attacher sur toutes les interfaces, comme le fera Tomcat. */
+    /**
+     * Un port est libre si l'on peut s'y attacher sur toutes les interfaces, comme le fera Tomcat.
+     * Comme Tomcat, l'essai accepte un port dont les anciennes connexions se terminent
+     * (état TIME_WAIT après un redémarrage rapide) : sous Linux et macOS, cette option n'autorise
+     * jamais à prendre un port déjà en écoute. Sous Windows elle le permettrait : elle y reste coupée.
+     */
     static boolean estLibre(int port) {
         try (ServerSocket essai = new ServerSocket()) {
-            essai.setReuseAddress(false);
+            essai.setReuseAddress(!System.getProperty("os.name", "").toLowerCase().contains("win"));
             essai.bind(new InetSocketAddress(port));
             return true;
         } catch (IOException occupe) {
