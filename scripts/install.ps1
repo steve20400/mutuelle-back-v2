@@ -99,7 +99,7 @@ if (docker compose ps -q 2>$null) {
     docker compose down *> $null
 }
 Select-Port 'API_PORTS' 'API_PORT' 'API'
-Select-Port 'DB_PORTS' 'DB_PORT' 'MySQL'
+Select-Port 'DB_PORTS' 'DB_PORT' 'PostgreSQL'
 Select-Port 'ADMINER_PORTS' 'ADMINER_PORT' 'Adminer'
 
 # =============================================================================
@@ -123,7 +123,7 @@ if (Test-Path $ImagesArchive) {
 }
 
 # =============================================================================
-Write-Step '5/6 Démarrage de MySQL, de l''API et d''Adminer'
+Write-Step '5/6 Démarrage de PostgreSQL, de l''API et d''Adminer'
 if ($Reset) {
     Write-Warn 'base de développement effacée (-Reset)'
     docker compose down -v *> $null
@@ -157,8 +157,8 @@ Write-Host @"
 
     API                 http://localhost:$ApiPort/api/hello
     Documentation       http://localhost:$ApiPort/swagger-ui.html
-    Adminer (base)      http://localhost:$(Get-EnvVar 'ADMINER_PORT')   serveur db, utilisateur $(Get-EnvVar 'DB_USER')
-    MySQL               localhost:$(Get-EnvVar 'DB_PORT')   base $(Get-EnvVar 'DB_NAME')
+    Adminer (base)      http://localhost:$(Get-EnvVar 'ADMINER_PORT')   système PostgreSQL, serveur db, utilisateur $(Get-EnvVar 'DB_USER')
+    PostgreSQL          localhost:$(Get-EnvVar 'DB_PORT')   base $(Get-EnvVar 'DB_NAME')
 
     Application mobile : dans le fichier .env du dépôt mobile
         EXPO_PUBLIC_API_URLS=http://${ip}:$ApiPort

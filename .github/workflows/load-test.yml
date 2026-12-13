@@ -2,7 +2,7 @@ name: Montee en charge du backend
 
 # Mesure le comportement de l'API sous charge croissante (20, 50, 100 puis 200
 # utilisateurs simultanes), sur trois tailles de serveur simulees en limitant le
-# conteneur Docker. Tout se passe sur les serveurs de GitHub, avec une base MySQL
+# conteneur Docker. Tout se passe sur les serveurs de GitHub, avec une base PostgreSQL
 # jetable : la base de production n'est jamais touchee.
 #
 # Resultats : resume de chaque execution, annotations, et artefacts (CSV, JSON).
@@ -28,17 +28,16 @@ jobs:
           - { name: "2cpu-4go", cpus: "2", memory: "4g" }
 
     services:
-      mysql:
-        image: mysql:8.4
+      postgres:
+        image: postgres:17
         env:
-          MYSQL_DATABASE: mutuelle_ci
-          MYSQL_USER: mutuelle_ci
-          MYSQL_PASSWORD: mutuelle_ci
-          MYSQL_ROOT_PASSWORD: racine_ci
+          POSTGRES_DB: mutuelle_ci
+          POSTGRES_USER: mutuelle_ci
+          POSTGRES_PASSWORD: mutuelle_ci
         ports:
-          - 3306:3306
+          - 5432:5432
         options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pracine_ci"
+          --health-cmd "pg_isready -U mutuelle_ci -d mutuelle_ci"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
@@ -56,7 +55,7 @@ jobs:
           started=$(date +%s)
           docker run -d --name api --network host \
             --cpus "${{ matrix.config.cpus }}" --memory "${{ matrix.config.memory }}" \
-            -e DB_HOST=127.0.0.1 -e DB_PORT=3306 -e DB_NAME=mutuelle_ci \
+            -e DB_HOST=127.0.0.1 -e DB_PORT=5432 -e DB_NAME=mutuelle_ci \
             -e DB_USER=mutuelle_ci -e DB_PASSWORD=mutuelle_ci \
             -e FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/test-data \
             -e JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 \

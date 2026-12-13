@@ -68,7 +68,7 @@ public class Pret {
      * Clé : id membre ; valeur : part (0–1, ex. 0.35 = 35 %).
      */
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "liste_creatiers", columnDefinition = "json")
+    @Column(name = "liste_creatiers", columnDefinition = "jsonb")
     @Builder.Default
     private Map<String, BigDecimal> listeCreatiers = new HashMap<>();
 }

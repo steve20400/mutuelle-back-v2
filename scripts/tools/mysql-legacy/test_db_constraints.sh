@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+# OUTIL MYSQL de la promotion précédente, conservé pour mémoire : il n'est pas porté sur
+# PostgreSQL (version 1.4.0). Les contraintes sont vérifiées par la CI (ci.yml).
 # ==============================================================================
 # Script de Test des Contraintes de la Base de Données Mutuelle
 # Ce script exécute des scénarios d'insertion, mise à jour, suppression et

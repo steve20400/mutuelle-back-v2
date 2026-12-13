@@ -1,4 +1,4 @@
-# Dépendances de l'API Mutuelle — version 1.3.0
+# Dépendances de l'API Mutuelle — version 1.4.0
 
 Ce fichier recense tout ce dont le back-end a besoin, avec les versions exactes.
 Aucune dépendance n'est stockée dans le dépôt : Maven les télécharge à la compilation
@@ -13,11 +13,11 @@ compatibles entre elles. Elles ont été relevées dans `spring-boot-dependencie
 
 | Outil | Version | Rôle | Obligatoire ? |
 |---|---|---|---|
-| Docker Engine / Docker Desktop | 24 ou plus récent | exécute MySQL, l'API et Adminer | oui (seul prérequis) |
+| Docker Engine / Docker Desktop | 24 ou plus récent | exécute PostgreSQL, l'API et Adminer | oui (seul prérequis) |
 | Docker Compose (module `docker compose`) | 2.20 ou plus récent | orchestre les trois services | oui, fourni avec Docker |
 | Java (JDK Temurin) | 21 | compiler et lancer l'API hors Docker | non |
 | Maven | 3.9 (fourni par `./mvnw`) | compilation hors Docker | non |
-| MySQL | 8.4 | base de données hors Docker | non |
+| PostgreSQL | 17 | base de données hors Docker | non |
 
 ## 2. Images Docker
 
@@ -25,9 +25,9 @@ compatibles entre elles. Elles ont été relevées dans `spring-boot-dependencie
 |---|---|---|
 | `maven` | `3.9.6-eclipse-temurin-21` | étape de compilation du `Dockerfile` |
 | `eclipse-temurin` | `21-jre-jammy` | exécution de l'API (Java 21, Ubuntu 22.04) |
-| `mysql` | `8.4` | base de données, même version majeure que la production (Aiven) |
+| `postgres` | `17` | base de données, même version majeure que la production (Aiven) |
 | `adminer` | `6.3.2` | consultation de la base dans le navigateur (développement) |
-| `mutuelle-api` | `1.3.0` | image de l'API construite par `docker compose build` |
+| `mutuelle-api` | `1.4.0` | image de l'API construite par `docker compose build` |
 
 ## 3. Bibliothèques de l'application (`pom.xml`)
 
@@ -44,8 +44,8 @@ Parent : `org.springframework.boot:spring-boot-starter-parent` **4.1.0**, Java *
 | `spring-security-oauth2-resource-server` | 7.1.0 (BOM) | vérification des jetons JWT reçus |
 | `spring-security-oauth2-jose` | 7.1.0 (BOM) | signature et lecture des jetons JWT |
 | `spring-boot-starter-flyway` | 4.1.0 (BOM) | migrations de la base au démarrage |
-| `flyway-mysql` | 12.4.0 (BOM) | prise en charge de MySQL par Flyway |
-| `mysql-connector-j` | 9.7.0 (BOM) | pilote JDBC MySQL |
+| `flyway-database-postgresql` | 12.4.0 (BOM) | prise en charge de PostgreSQL par Flyway |
+| `postgresql` | 42.7.11 (BOM) | pilote JDBC PostgreSQL |
 | `springdoc-openapi-starter-webmvc-ui` | 2.8.5 | documentation Swagger (`/swagger-ui.html`) |
 | `lombok` | 1.18.46 (BOM) | génération des accesseurs à la compilation (absent du jar livré) |
 | `spring-boot-devtools` | 4.1.0 (BOM) | rechargement à chaud en développement (absent du jar livré) |
@@ -102,4 +102,6 @@ L'arbre complet, transitives comprises, s'obtient avec :
 | `actions/checkout` | v5 | tous les workflows |
 | `actions/setup-java` | v5 (Temurin 21) | `ci.yml` |
 | `actions/upload-artifact` | v4 | `portable-kit.yml`, `load-test.yml` |
-| Service `mysql` | 8.4 | `ci.yml`, `load-test.yml` |
+| Service `postgres` | 17 | `ci.yml`, `load-test.yml` |
+| Service `mysql` | 8.4 | `ci.yml` (répétition de la copie MySQL vers PostgreSQL) |
+| `pymysql`, `psycopg` (Python) | dernières versions | `scripts/tools/copy_mysql_to_postgresql.py` |
