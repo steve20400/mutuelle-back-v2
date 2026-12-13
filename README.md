@@ -1,7 +1,7 @@
 # API Mutuelle — back-end Spring Boot
 
 API REST de la mutuelle des enseignants : membres, versements, épargne, prêts, aides,
-exercices et comptes du bureau. **Spring Boot 4.1 / Java 21 / PostgreSQL 17 / Flyway**.
+exercices et comptes du bureau. **Spring Boot 4.1 / Java 21 / PostgreSQL 18 / Flyway**.
 
 - Production : <https://mutuelle-back-v2.onrender.com> (Render, base Aiven), redéployée
   automatiquement à chaque fusion dans `main`.
@@ -146,7 +146,7 @@ Liste complète avec les versions exactes : [`DEPENDANCES.md`](DEPENDANCES.md).
 
 | Workflow | Vérifie |
 |---|---|
-| `ci.yml` | compilation, démarrage sur PostgreSQL 17 avec les données de test, tests de fumée et de sécurité, repli de port, mise à jour de la production, installation Docker complète |
+| `ci.yml` | compilation, démarrage sur PostgreSQL 18 avec les données de test, tests de fumée et de sécurité, repli de port, mise à jour de la production, installation Docker complète |
 | `portable-kit.yml` | fabrication du kit, essai sur une machine vierge, publication |
 | `load-test.yml` | tenue en charge (20 à 200 utilisateurs simultanés) |
 | `keep-awake.yml` | réveil périodique du serveur Render (offre gratuite) |

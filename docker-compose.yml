@@ -13,8 +13,8 @@ name: mutuelle
 
 services:
   db:
-    # Même version majeure que la base de production (Aiven for PostgreSQL 17)
-    image: postgres:17
+    # Même version majeure que la base de production (Aiven for PostgreSQL 18)
+    image: postgres:18
     container_name: mutuelle-db
     restart: unless-stopped
     environment:
@@ -25,7 +25,9 @@ services:
     ports:
       - "${DB_PORT:-5433}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Depuis l'image 18, les données vont dans /var/lib/postgresql/18/docker :
+      # on monte le dossier parent (monter .../data ferait échouer le démarrage)
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-mutuelle_user} -d ${DB_NAME:-mutuelle_db}"]
       interval: 5s

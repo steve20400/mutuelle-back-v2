@@ -17,7 +17,7 @@ compatibles entre elles. Elles ont été relevées dans `spring-boot-dependencie
 | Docker Compose (module `docker compose`) | 2.20 ou plus récent | orchestre les trois services | oui, fourni avec Docker |
 | Java (JDK Temurin) | 21 | compiler et lancer l'API hors Docker | non |
 | Maven | 3.9 (fourni par `./mvnw`) | compilation hors Docker | non |
-| PostgreSQL | 17 | base de données hors Docker | non |
+| PostgreSQL | 18 | base de données hors Docker | non |
 
 ## 2. Images Docker
 
@@ -25,7 +25,7 @@ compatibles entre elles. Elles ont été relevées dans `spring-boot-dependencie
 |---|---|---|
 | `maven` | `3.9.6-eclipse-temurin-21` | étape de compilation du `Dockerfile` |
 | `eclipse-temurin` | `21-jre-jammy` | exécution de l'API (Java 21, Ubuntu 22.04) |
-| `postgres` | `17` | base de données, même version majeure que la production (Aiven) |
+| `postgres` | `18` | base de données, même version majeure que la production (Aiven) |
 | `adminer` | `6.3.2` | consultation de la base dans le navigateur (développement) |
 | `mutuelle-api` | `1.4.0` | image de l'API construite par `docker compose build` |
 
@@ -102,6 +102,6 @@ L'arbre complet, transitives comprises, s'obtient avec :
 | `actions/checkout` | v5 | tous les workflows |
 | `actions/setup-java` | v5 (Temurin 21) | `ci.yml` |
 | `actions/upload-artifact` | v4 | `portable-kit.yml`, `load-test.yml` |
-| Service `postgres` | 17 | `ci.yml`, `load-test.yml` |
+| Service `postgres` | 18 | `ci.yml`, `load-test.yml` |
 | Service `mysql` | 8.4 | `ci.yml` (répétition de la copie MySQL vers PostgreSQL) |
 | `pymysql`, `psycopg` (Python) | dernières versions | `scripts/tools/copy_mysql_to_postgresql.py` |

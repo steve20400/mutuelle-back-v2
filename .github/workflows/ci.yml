@@ -2,7 +2,7 @@ name: Build et demarrage du backend
 
 # Verifie trois choses, entierement sur les serveurs de GitHub :
 #   1. le projet compile avec le meme JDK que l'image Docker (Java 21),
-#   2. l'application demarre reellement sur PostgreSQL 17 (meme version que la
+#   2. l'application demarre reellement sur PostgreSQL 18 (meme version que la
 #      base Aiven de production) ; Flyway applique le schema (db/migration)
 #      puis les donnees de test fictives (db/test-data),
 #   3. l'image Docker se construit, ce qui est exactement ce que fait Render.
@@ -29,7 +29,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_DB: mutuelle_ci
           POSTGRES_USER: mutuelle_ci
@@ -224,7 +224,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## Demarrage du backend sur PostgreSQL 17"
+            echo "## Demarrage du backend sur PostgreSQL 18"
             echo
             echo "- Resultat : \`${{ steps.startup.outputs.result }}\`"
             if [ -n "${{ steps.startup.outputs.duration }}" ]; then
@@ -273,7 +273,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_DB: mutuelle_cible
           POSTGRES_USER: mutuelle_ci
