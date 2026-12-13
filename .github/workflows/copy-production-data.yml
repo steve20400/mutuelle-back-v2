@@ -88,7 +88,14 @@ jobs:
           PG_PASSWORD: ${{ secrets.PG_PASSWORD }}
         run: |
           pip install --quiet pymysql "psycopg[binary]"
-          python3 scripts/tools/copy_mysql_to_postgresql.py | tee copie.txt
+          # En cas d'échec, la cause (noms de tables ou de colonnes, jamais de valeurs)
+          # devient une annotation lisible sans se connecter
+          if ! python3 scripts/tools/copy_mysql_to_postgresql.py > copie.txt 2> erreur.txt; then
+            cat copie.txt
+            tail -1 erreur.txt | cut -c1-300 | sed 's/^/::error title=Copie::/'
+            exit 1
+          fi
+          cat copie.txt
           { echo "## Copie de la production"; echo; echo '```'; cat copie.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           # Les nombres de lignes sont aussi remontés en annotation, lisible sans se connecter
           echo "::notice title=Copie de la production::$(tail -n +2 copie.txt | tr -s ' ' | tr '\n' ';')"

@@ -335,7 +335,14 @@ jobs:
           POSTGRES_URL: postgresql://mutuelle_ci:mutuelle_ci@127.0.0.1:5432/mutuelle_cible
         run: |
           pip install --quiet pymysql "psycopg[binary]"
-          python3 scripts/tools/copy_mysql_to_postgresql.py | tee copie.txt
+          # En cas d'échec, la cause (noms de tables ou de colonnes, jamais de valeurs)
+          # devient une annotation lisible sans se connecter
+          if ! python3 scripts/tools/copy_mysql_to_postgresql.py > copie.txt 2> erreur.txt; then
+            cat copie.txt
+            tail -1 erreur.txt | cut -c1-300 | sed 's/^/::error title=Copie::/'
+            exit 1
+          fi
+          cat copie.txt
           { echo "## Copie MySQL vers PostgreSQL (donnees fictives)"; echo; echo '```'; cat copie.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: L'API repart sur les donnees copiees

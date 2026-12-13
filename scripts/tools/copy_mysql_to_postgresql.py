@@ -116,5 +116,22 @@ def main():
     print("copie complète")
 
 
+def describe(error):
+    """Cause d'un échec sans aucune valeur des tables : pour PostgreSQL, seuls le code
+    d'erreur et les noms (table, colonne, contrainte) ; sinon la première ligne du message
+    (erreurs de connexion MySQL)."""
+    diag = getattr(error, "diag", None)
+    if diag is not None:
+        return (f"{type(error).__name__} : code {error.sqlstate}, table {diag.table_name}, "
+                f"colonne {diag.column_name}, contrainte {diag.constraint_name}")
+    text = str(error).strip()
+    return f"{type(error).__name__} : {text.splitlines()[0][:200] if text else ''}"
+
+
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as error:  # noqa: BLE001 - message volontairement réduit
+        sys.exit(describe(error))
