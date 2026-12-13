@@ -83,6 +83,11 @@ def main():
                 with source.cursor() as my:
                     my.execute(f"SHOW COLUMNS FROM {table}")
                     mysql_names = {row[0] for row in my.fetchall()}
+                    # Aucune colonne MySQL ne doit être perdue en silence : on s'arrête avant
+                    # d'enregistrer quoi que ce soit (seuls les noms de colonnes sont affichés)
+                    lost = sorted(mysql_names - set(columns))
+                    if lost:
+                        sys.exit(f"{table} : colonnes MySQL absentes de PostgreSQL : {', '.join(lost)}")
                     shared = [c for c in columns if c in mysql_names]
                     my.execute(f"SELECT {', '.join(shared)} FROM {table}")
                     rows = [tuple(convert(v, columns[c]) for v, c in zip(row, shared)) for row in my.fetchall()]
