@@ -82,10 +82,15 @@ def main():
                     sys.exit(f"table {table} absente de PostgreSQL : démarrer l'API une fois sur la base")
                 with source.cursor() as my:
                     my.execute(f"SHOW COLUMNS FROM {table}")
-                    mysql_names = {row[0] for row in my.fetchall()}
-                    # Aucune colonne MySQL ne doit être perdue en silence : on s'arrête avant
+                    # SHOW COLUMNS : nom en 1re position, « Extra » en 6e. Les colonnes calculées
+                    # par MySQL (GENERATED, comme exercices.exercice_en_cours, remplacée dans
+                    # PostgreSQL par un index unique partiel) ne contiennent aucune donnée propre.
+                    described = my.fetchall()
+                    mysql_names = {row[0] for row in described}
+                    generated = {row[0] for row in described if "GENERATED" in str(row[5]).upper()}
+                    # Aucune autre colonne MySQL ne doit être perdue en silence : on s'arrête avant
                     # d'enregistrer quoi que ce soit (seuls les noms de colonnes sont affichés)
-                    lost = sorted(mysql_names - set(columns))
+                    lost = sorted(mysql_names - generated - set(columns))
                     if lost:
                         sys.exit(f"{table} : colonnes MySQL absentes de PostgreSQL : {', '.join(lost)}")
                     shared = [c for c in columns if c in mysql_names]
