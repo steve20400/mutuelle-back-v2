@@ -1,7 +1,8 @@
 name: Copie de la production MySQL vers PostgreSQL
 
-# Lancement manuel uniquement (onglet Actions > ce workflow > « Run workflow »), une seule
-# fois, au moment du passage de la production à PostgreSQL (version 1.4.0) :
+# Lancement manuel (onglet Actions > ce workflow > « Run workflow », ou étiquette
+# copie-production-N, voir plus bas), au moment du passage de la production à PostgreSQL
+# (version 1.4.0) :
 #   1. démarre l'API sur la base PostgreSQL d'Aiven, vide : Flyway y crée le schéma ;
 #   2. recopie toutes les tables de la base MySQL de production (scripts/tools/
 #      copy_mysql_to_postgresql.py), en une transaction ;
@@ -21,10 +22,16 @@ on:
       confirmation:
         description: "Écrire COPIER pour confirmer (la base PostgreSQL sera vidée puis remplie)"
         required: true
+  # Second déclencheur, sans connexion de « gh » : envoyer par SSH une étiquette
+  # copie-production-N sur le commit à utiliser (git tag copie-production-1 && git push origin
+  # copie-production-1). Envoyer une étiquette demande le droit d'écriture sur le dépôt.
+  push:
+    tags:
+      - "copie-production-*"
 
 jobs:
   copy:
-    if: ${{ inputs.confirmation == 'COPIER' }}
+    if: ${{ github.event_name == 'push' || inputs.confirmation == 'COPIER' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
