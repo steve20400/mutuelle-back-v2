@@ -90,6 +90,29 @@ if (-not (Test-Path .env)) {
     Write-Info '.env créé à partir de .env.example (clé JWT générée)'
 } else {
     Write-Info '.env existant conservé'
+    $exampleLines = @(Get-Content .env.example | Where-Object { $_ -match '^[A-Z_][A-Z0-9_]*=' })
+    function Get-ExampleVar([string]$name) {
+        $line = $exampleLines | Where-Object { $_ -match "^$name=" } | Select-Object -Last 1
+        if ($line) { return $line.Substring($name.Length + 1) } else { return '' }
+    }
+    # .env créé avant le passage à PostgreSQL (version 1.4.0) : ports et options MySQL
+    if (Select-String -Path .env -Pattern '^DB_ROOT_PASSWORD=' -Quiet) {
+        foreach ($key in @('DB_PORTS', 'DB_PORT', 'DB_OPTIONS')) { Set-EnvVar $key (Get-ExampleVar $key) }
+        $kept = @(Get-Content .env | Where-Object { $_ -notmatch '^DB_ROOT_PASSWORD=' })
+        [System.IO.File]::WriteAllLines((Join-Path $RootDir '.env'), [string[]]$kept, (New-Object System.Text.UTF8Encoding $false))
+        Write-Info ".env de l'époque MySQL adapté à PostgreSQL (ports et options de la base)"
+    }
+    # Version de l'API toujours celle du dépôt, et réglages apparus depuis ajoutés
+    Set-EnvVar 'API_VERSION' (Get-ExampleVar 'API_VERSION')
+    $added = @()
+    foreach ($line in $exampleLines) {
+        $key = $line.Substring(0, $line.IndexOf('='))
+        if (-not (Select-String -Path .env -Pattern "^$key=" -Quiet)) {
+            Set-EnvVar $key (Get-ExampleVar $key)
+            $added += $key
+        }
+    }
+    if ($added.Count -gt 0) { Write-Info ("réglages ajoutés depuis .env.example : " + ($added -join ' ')) }
 }
 
 # =============================================================================
@@ -99,7 +122,7 @@ if (docker compose ps -q 2>$null) {
     docker compose down *> $null
 }
 Select-Port 'API_PORTS' 'API_PORT' 'API'
-Select-Port 'DB_PORTS' 'DB_PORT' 'MySQL'
+Select-Port 'DB_PORTS' 'DB_PORT' 'PostgreSQL'
 Select-Port 'ADMINER_PORTS' 'ADMINER_PORT' 'Adminer'
 
 # =============================================================================
@@ -123,7 +146,7 @@ if (Test-Path $ImagesArchive) {
 }
 
 # =============================================================================
-Write-Step '5/6 Démarrage de MySQL, de l''API et d''Adminer'
+Write-Step '5/6 Démarrage de PostgreSQL, de l''API et d''Adminer'
 if ($Reset) {
     Write-Warn 'base de développement effacée (-Reset)'
     docker compose down -v *> $null
@@ -157,8 +180,8 @@ Write-Host @"
 
     API                 http://localhost:$ApiPort/api/hello
     Documentation       http://localhost:$ApiPort/swagger-ui.html
-    Adminer (base)      http://localhost:$(Get-EnvVar 'ADMINER_PORT')   serveur db, utilisateur $(Get-EnvVar 'DB_USER')
-    MySQL               localhost:$(Get-EnvVar 'DB_PORT')   base $(Get-EnvVar 'DB_NAME')
+    Adminer (base)      http://localhost:$(Get-EnvVar 'ADMINER_PORT')   système PostgreSQL, serveur db, utilisateur $(Get-EnvVar 'DB_USER')
+    PostgreSQL          localhost:$(Get-EnvVar 'DB_PORT')   base $(Get-EnvVar 'DB_NAME')
 
     Application mobile : dans le fichier .env du dépôt mobile
         EXPO_PUBLIC_API_URLS=http://${ip}:$ApiPort

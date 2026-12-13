@@ -9,11 +9,11 @@
 # Ce que fait le script, dans l'ordre :
 #   1. vérifie que Docker et Docker Compose sont installés et démarrés ;
 #   2. crée .env à partir de .env.example s'il n'existe pas (clé JWT générée) ;
-#   3. choisit, pour l'API, MySQL et Adminer, le premier port libre de chaque liste
+#   3. choisit, pour l'API, PostgreSQL et Adminer, le premier port libre de chaque liste
 #      (API_PORTS, DB_PORTS, ADMINER_PORTS) et l'écrit dans .env ;
 #   4. kit portable : charge les images fournies (docker load), sans Internet ;
 #      dépôt : construit l'image de l'API (Maven télécharge les dépendances dans Docker) ;
-#   5. démarre MySQL, l'API et Adminer, puis attend que l'API réponde ;
+#   5. démarre PostgreSQL, l'API et Adminer, puis attend que l'API réponde ;
 #   6. affiche les adresses utiles et les comptes de test.
 #
 # Options :
@@ -21,7 +21,7 @@
 #   --stop    arrête l'environnement (les données sont conservées)
 #   --help    affiche cette aide
 #
-# Rien n'est installé en dehors de Docker : ni Java, ni Maven, ni MySQL sur la machine.
+# Rien n'est installé en dehors de Docker : ni Java, ni Maven, ni PostgreSQL sur la machine.
 set -euo pipefail
 
 # --- Locations ----------------------------------------------------------------
@@ -110,6 +110,22 @@ if [ ! -f .env ]; then
   info ".env créé à partir de .env.example (clé JWT générée)"
 else
   info ".env existant conservé"
+  example_var() { grep -E "^$1=" .env.example | tail -1 | cut -d= -f2-; }
+  # .env créé avant le passage à PostgreSQL (version 1.4.0) : ports et options MySQL
+  if grep -qE '^DB_ROOT_PASSWORD=' .env; then
+    for key in DB_PORTS DB_PORT DB_OPTIONS; do write_var "$key" "$(example_var "$key")"; done
+    tmp_file="$(mktemp)"
+    grep -vE '^DB_ROOT_PASSWORD=' .env > "$tmp_file" || true
+    cat "$tmp_file" > .env && rm -f "$tmp_file"
+    info ".env de l'époque MySQL adapté à PostgreSQL (ports et options de la base)"
+  fi
+  # Version de l'API toujours celle du dépôt, et réglages apparus depuis ajoutés
+  write_var API_VERSION "$(example_var API_VERSION)"
+  added=""
+  for key in $(grep -oE '^[A-Z_][A-Z0-9_]*=' .env.example | tr -d '='); do
+    grep -qE "^$key=" .env || { write_var "$key" "$(example_var "$key")"; added="$added $key"; }
+  done
+  [ -z "$added" ] || info "réglages ajoutés depuis .env.example :$added"
 fi
 
 # =============================================================================
@@ -120,7 +136,7 @@ if [ -n "$(docker compose ps -q 2>/dev/null)" ]; then
   docker compose down >/dev/null
 fi
 pick_port API_PORTS API_PORT "API"
-pick_port DB_PORTS DB_PORT "MySQL"
+pick_port DB_PORTS DB_PORT "PostgreSQL"
 pick_port ADMINER_PORTS ADMINER_PORT "Adminer"
 
 # =============================================================================
@@ -142,7 +158,7 @@ else
 fi
 
 # =============================================================================
-step "5/6 Démarrage de MySQL, de l'API et d'Adminer"
+step "5/6 Démarrage de PostgreSQL, de l'API et d'Adminer"
 if [ "$RESET" = 1 ]; then
   warn "base de développement effacée (--reset)"
   docker compose down -v >/dev/null 2>&1 || true
@@ -172,8 +188,8 @@ cat <<SUMMARY
 
     API                 http://localhost:$API_PORT/api/hello
     Documentation       http://localhost:$API_PORT/swagger-ui.html
-    Adminer (base)      http://localhost:$(read_var ADMINER_PORT)   serveur db, utilisateur $(read_var DB_USER)
-    MySQL               localhost:$(read_var DB_PORT)   base $(read_var DB_NAME)
+    Adminer (base)      http://localhost:$(read_var ADMINER_PORT)   système PostgreSQL, serveur db, utilisateur $(read_var DB_USER)
+    PostgreSQL          localhost:$(read_var DB_PORT)   base $(read_var DB_NAME)
 
     Application mobile : dans le fichier .env du dépôt mobile
         EXPO_PUBLIC_API_URLS=http://${lan_ip:-ADRESSE_IP_DU_PC}:$API_PORT

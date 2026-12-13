@@ -36,7 +36,8 @@ public class Membre {
     @NotBlank(message = "L'adresse courriel est obligatoire")
     @Email(message = "L'adresse courriel doit respecter le format valide")
     @Pattern(regexp = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$", message = "L'adresse courriel doit respecter le format valide")
-    @Column(name = "couriel", nullable = false, unique = true)
+    // CITEXT (PostgreSQL) : comparaison et unicité sans tenir compte des majuscules, comme sous MySQL
+    @Column(name = "couriel", nullable = false, unique = true, columnDefinition = "citext")
     private String couriel;
 
     @NotBlank(message = "Le téléphone est obligatoire")

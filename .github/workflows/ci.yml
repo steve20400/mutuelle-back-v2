@@ -2,12 +2,12 @@ name: Build et demarrage du backend
 
 # Verifie trois choses, entierement sur les serveurs de GitHub :
 #   1. le projet compile avec le meme JDK que l'image Docker (Java 21),
-#   2. l'application demarre reellement sur MySQL 8.4 (meme version que la
+#   2. l'application demarre reellement sur PostgreSQL 18 (meme version que la
 #      base Aiven de production) ; Flyway applique le schema (db/migration)
 #      puis les donnees de test fictives (db/test-data),
 #   3. l'image Docker se construit, ce qui est exactement ce que fait Render.
-# Deux autres travaux verifient la mise a jour de la production (sans les
-# fichiers de donnees reelles) et l'environnement Docker complet (installateur).
+# Deux autres travaux verifient la copie des donnees de MySQL vers PostgreSQL
+# (sur des donnees fictives) et l'environnement Docker complet (installateur).
 #
 # Le diagnostic est recopie dans le resume de l'execution, lisible sans se
 # connecter, ce qui evite d'avoir a ouvrir les journaux detailles.
@@ -28,17 +28,16 @@ jobs:
     timeout-minutes: 30
 
     services:
-      mysql:
-        image: mysql:8.4
+      postgres:
+        image: postgres:18
         env:
-          MYSQL_DATABASE: mutuelle_ci
-          MYSQL_USER: mutuelle_ci
-          MYSQL_PASSWORD: mutuelle_ci
-          MYSQL_ROOT_PASSWORD: racine_ci
+          POSTGRES_DB: mutuelle_ci
+          POSTGRES_USER: mutuelle_ci
+          POSTGRES_PASSWORD: mutuelle_ci
         ports:
-          - 3306:3306
+          - 5432:5432
         options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pracine_ci"
+          --health-cmd "pg_isready -U mutuelle_ci -d mutuelle_ci"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
@@ -57,11 +56,11 @@ jobs:
       - name: Compiler le jar
         run: mvn -B -DskipTests package
 
-      - name: Demarrer l'application sur MySQL
+      - name: Demarrer l'application sur PostgreSQL
         id: startup
         env:
           DB_HOST: 127.0.0.1
-          DB_PORT: 3306
+          DB_PORT: 5432
           DB_NAME: mutuelle_ci
           DB_USER: mutuelle_ci
           DB_PASSWORD: mutuelle_ci
@@ -131,10 +130,15 @@ jobs:
           check "versements en attente" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/versements/en-attente)"
           # F1-01 : une dette de solidarite nulle vaut solidarite soldee, meme si l'ancienne colonne
           # dit le contraire (cas qui bloquait les prets apres un versement complet)
-          mysql -h 127.0.0.1 -u mutuelle_ci -pmutuelle_ci mutuelle_ci \
-            -e "UPDATE membres SET dette_solidarite = 0, solidarite_payee = 0 WHERE couriel = 'fumee@ci.test'"
+          PGPASSWORD=mutuelle_ci psql -h 127.0.0.1 -U mutuelle_ci -d mutuelle_ci \
+            -c "UPDATE membres SET dette_solidarite = 0, solidarite_payee = false WHERE couriel = 'fumee@ci.test'"
           check "solidarite soldee quand la dette est nulle" "true" "$(curl -s $API/api/membres/$id | jq -r '.solidaritePayee')"
           check "pret : plus de refus pour la solidarite" "0" "$(curl -s $API/api/membres/$id/eligible-pret | jq -r '.message' | grep -ci solidarit)"
+          # Refus d'un remboursement par le tresorier : le statut refuse_tr est desormais accepte
+          # par la base (sous MySQL, la contrainte le rejetait et le refus tombait en erreur 500)
+          check "refus d'un remboursement en attente" 200 "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/api/remboursements/70000000-0000-4000-8000-000000000002/refuser)"
+          # Courriel sans tenir compte des majuscules, comme sous MySQL (colonne CITEXT)
+          check "connexion avec majuscules dans le courriel" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"Ernest.Mballa@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre)"
           # Postes du bureau : changer le mot de passe ou l'identifiant exige le mot de passe actuel
           # (les comptes partages avaient ete bloques par un changement anonyme pendant la campagne).
           # Les postes viennent des donnees de test fictives (db/test-data).
@@ -146,7 +150,7 @@ jobs:
           check "poste : identifiant change sans mot de passe refuse" 400 "$(update_position '{"login":"autre@ci.test"}')"
           check "poste : description modifiable seule" 200 "$(update_position '{"description":"Poste verifie par la CI"}')"
           # Port occupe : une seconde instance, sans port impose, doit se replier sur le suivant (8090)
-          DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=mutuelle_ci DB_USER=mutuelle_ci DB_PASSWORD=mutuelle_ci \
+          DB_HOST=127.0.0.1 DB_PORT=5432 DB_NAME=mutuelle_ci DB_USER=mutuelle_ci DB_PASSWORD=mutuelle_ci \
             SERVER_PORTS=8080,8090 java -jar target/*.jar > second.log 2>&1 &
           second_pid=$!
           second_code=000
@@ -165,7 +169,7 @@ jobs:
         if: steps.startup.outputs.result == 'demarree'
         env:
           DB_HOST: 127.0.0.1
-          DB_PORT: 3306
+          DB_PORT: 5432
           DB_NAME: mutuelle_ci
           DB_USER: mutuelle_ci
           DB_PASSWORD: mutuelle_ci
@@ -220,7 +224,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## Demarrage du backend sur MySQL 8.4"
+            echo "## Demarrage du backend sur PostgreSQL 18"
             echo
             echo "- Resultat : \`${{ steps.startup.outputs.result }}\`"
             if [ -n "${{ steps.startup.outputs.duration }}" ]; then
@@ -245,11 +249,11 @@ jobs:
       - name: Construire l'image Docker
         run: docker build -t mutuelle-back-v2 .
 
-  # La production a deja applique V16 a V20 (reprise des donnees reelles), dont les
-  # fichiers ne sont plus charges. Ce travail rejoue ce cas sur une base jetable :
-  # demarrage avec l'ancien jeu de migrations, puis avec la configuration de production.
-  # Seuls des codes HTTP sont controles : aucune donnee n'est lue ni affichee.
-  production-upgrade:
+  # Repetition, sur des donnees FICTIVES, de la copie de la production de MySQL vers
+  # PostgreSQL : base MySQL au schema 1.3.0 remplie des donnees de test, schema
+  # PostgreSQL cree par l'API, copie par scripts/tools/copy_mysql_to_postgresql.py,
+  # puis redemarrage de l'API sur les donnees copiees et connexion d'un compte de test.
+  mysql-to-postgresql-copy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -257,7 +261,7 @@ jobs:
       mysql:
         image: mysql:8.4
         env:
-          MYSQL_DATABASE: mutuelle_prod_simulee
+          MYSQL_DATABASE: mutuelle_source
           MYSQL_USER: mutuelle_ci
           MYSQL_PASSWORD: mutuelle_ci
           MYSQL_ROOT_PASSWORD: racine_ci
@@ -268,11 +272,24 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: mutuelle_cible
+          POSTGRES_USER: mutuelle_ci
+          POSTGRES_PASSWORD: mutuelle_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mutuelle_ci -d mutuelle_cible"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
 
     env:
       DB_HOST: 127.0.0.1
-      DB_PORT: 3306
-      DB_NAME: mutuelle_prod_simulee
+      DB_PORT: 5432
+      DB_NAME: mutuelle_cible
       DB_USER: mutuelle_ci
       DB_PASSWORD: mutuelle_ci
       PORT: 8080
@@ -291,40 +308,62 @@ jobs:
       - name: Compiler le jar
         run: mvn -B -q -DskipTests package
 
-      - name: Etat actuel de la production (V1 a V21, reprise comprise)
-        env:
-          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/real-data
+      - name: Base MySQL dans l'etat de la version 1.3.0, remplie de donnees fictives
         run: |
-          java -jar target/*.jar > before.log 2>&1 &
+          for f in $(ls src/main/resources/db/mysql-legacy/V*.sql | sort -V); do
+            mysql -h 127.0.0.1 -u mutuelle_ci -pmutuelle_ci mutuelle_source < "$f"
+          done
+          mysql -h 127.0.0.1 -u mutuelle_ci -pmutuelle_ci mutuelle_source < scripts/tools/mysql-test-data.sql
+
+      - name: Schema PostgreSQL cree par l'API (premier demarrage)
+        run: |
+          java -jar target/*.jar > schema.log 2>&1 &
           pid=$!
           for i in $(seq 1 100); do
             [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello)" = "200" ] && break
-            kill -0 $pid 2>/dev/null || { grep -E "Caused by|FAILED" before.log | tail -5; exit 1; }
+            kill -0 $pid 2>/dev/null || { grep -E "Caused by|FAILED" schema.log | tail -5 | sed 's/^/::error::/'; exit 1; }
             sleep 3
           done
           kill $pid; sleep 5
 
-      - name: Redemarrage avec la configuration de production
+      - name: Copie MySQL vers PostgreSQL
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_DATABASE: mutuelle_source
+          MYSQL_USER: mutuelle_ci
+          MYSQL_PASSWORD: mutuelle_ci
+          POSTGRES_URL: postgresql://mutuelle_ci:mutuelle_ci@127.0.0.1:5432/mutuelle_cible
         run: |
-          # Aucun FLYWAY_LOCATIONS : valeur par defaut, schema seul (comme sur Render)
+          pip install --quiet pymysql "psycopg[binary]"
+          # En cas d'échec, la cause (noms de tables ou de colonnes, jamais de valeurs)
+          # devient une annotation lisible sans se connecter
+          if ! python3 scripts/tools/copy_mysql_to_postgresql.py > copie.txt 2> erreur.txt; then
+            cat copie.txt
+            tail -1 erreur.txt | cut -c1-300 | sed 's/^/::error title=Copie::/'
+            exit 1
+          fi
+          cat copie.txt
+          { echo "## Copie MySQL vers PostgreSQL (donnees fictives)"; echo; echo '```'; cat copie.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: L'API repart sur les donnees copiees
+        run: |
           java -jar target/*.jar > after.log 2>&1 &
-          pid=$!
           for i in $(seq 1 100); do
-            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello)" = "200" ]; then
-              echo "## Mise a jour de la production" >> "$GITHUB_STEP_SUMMARY"
-              echo "Demarrage reussi sans les fichiers V16 a V20 (migrations deja appliquees acceptees)." >> "$GITHUB_STEP_SUMMARY"
-              kill $pid
-              exit 0
-            fi
-            if ! kill -0 $pid 2>/dev/null; then
-              cause=$(grep -E "Caused by|APPLICATION FAILED|Validate failed|Detected" after.log | grep -v "^[[:space:]]*at " | tail -4 | cut -c1-280 | tr '\n' ' ')
-              echo "::error title=Mise a jour de la production::$cause"
-              exit 1
-            fi
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello)" = "200" ] && break
             sleep 3
           done
-          echo "::error::l'API n'a pas redemarre en 300 secondes"
-          exit 1
+          API=http://localhost:8080
+          failures=0
+          check() {
+            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; failures=$((failures + 1)); fi
+          }
+          check "connexion d'un membre copie (mot de passe BCrypt conserve)" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"ernest.mballa@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre)"
+          check "connexion d'un poste copie" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"tresorier@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration)"
+          check "membres copies" 10 "$(curl -s $API/api/membres | jq 'length')"
+          check "caisse des epargnes copiee" 1356000 "$(curl -s $API/api/parametres | jq '.caisseEpargnes | floor')"
+          check "repartition des interets du pret copiee (JSON)" 6 "$(curl -s $API/api/prets | jq '.[0].listeCreatiers | length')"
+          check "exercice en cours copie" 200 "$(curl -s -o /dev/null -w '%{http_code}' $API/api/exercices/en-cours)"
+          [ "$failures" -eq 0 ] || exit 1
 
   # Environnement de developpement complet, lance comme le ferait un etudiant :
   # scripts/install.sh, avec le port 8080 deja occupe pour verifier le repli.

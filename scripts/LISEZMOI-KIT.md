@@ -1,7 +1,7 @@
 # Kit portable de l'API Mutuelle
 
 Ce dossier contient tout ce qu'il faut pour faire tourner l'API Mutuelle, sa base de
-données MySQL et l'outil de consultation Adminer sur n'importe quel ordinateur, **sans
+données PostgreSQL et l'outil de consultation Adminer sur n'importe quel ordinateur, **sans
 Internet, sans cloner le dépôt et sans rien compiler**. Les données chargées sont des
 données de test **fictives**.
 

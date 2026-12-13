@@ -1,9 +1,9 @@
 # API Mutuelle — back-end Spring Boot
 
 API REST de la mutuelle des enseignants : membres, versements, épargne, prêts, aides,
-exercices et comptes du bureau. **Spring Boot 4.1 / Java 21 / MySQL 8.4 / Flyway**.
+exercices et comptes du bureau. **Spring Boot 4.1 / Java 21 / PostgreSQL 18 / Flyway**.
 
-- Production : <https://mutuelle-back-v2.onrender.com> (Render, base MySQL Aiven), redéployée
+- Production : <https://mutuelle-back-v2.onrender.com> (Render, base Aiven), redéployée
   automatiquement à chaque fusion dans `main`.
 - Application cliente : dépôt `mutuelle-mobile-v2` (Expo / React Native).
 
@@ -17,7 +17,7 @@ scripts\install.bat           # Windows (double-clic possible)
 ```
 
 Le script vérifie Docker, crée `.env` à partir de `.env.example`, choisit des ports libres,
-construit l'image de l'API, démarre **MySQL + API + Adminer**, attend que l'API réponde et
+construit l'image de l'API, démarre **PostgreSQL + API + Adminer**, attend que l'API réponde et
 affiche les adresses et les comptes de test. Aucune dépendance n'est installée sur la machine
 ni stockée dans le dépôt : Maven les télécharge à l'intérieur de Docker.
 
@@ -29,7 +29,7 @@ ni stockée dans le dépôt : Maven les télécharge à l'intérieur de Docker.
 ## Kit portable (clé USB, sans Internet)
 
 Pour tester sur une autre machine sans cloner ni compiler : le kit contient les images Docker
-déjà construites (API, MySQL, Adminer) et les mêmes scripts de lancement.
+déjà construites (API, PostgreSQL, Adminer) et les mêmes scripts de lancement.
 
 - Téléchargement : page **Releases** du dépôt, fichier `mutuelle-api-kit-<version>.zip`
   (fabriqué et testé par le workflow `portable-kit.yml` à chaque version `v*`).
@@ -71,7 +71,7 @@ Tous les réglages passent par des variables d'environnement, décrites une à u
 | `.env.example` | modèle commenté de toutes les variables (versionné) |
 | `.env` | valeurs de la machine, créé par l'installateur (jamais versionné) |
 | `src/main/resources/application.properties` | lit les variables, avec des valeurs par défaut de développement |
-| `docker-compose.yml` | services MySQL, API et Adminer |
+| `docker-compose.yml` | services PostgreSQL, API et Adminer |
 | `src/main/java/.../config/Routes.java` | adresses de base de toutes les routes de l'API |
 
 **Ports.** Chaque service a une liste de ports essayés dans l'ordre (`API_PORTS`, `DB_PORTS`,
@@ -87,12 +87,20 @@ Sur Render, le port imposé par l'hébergeur (`PORT`) est utilisé tel quel.
 
 | Dossier | Contenu | Chargé |
 |---|---|---|
-| `db/migration` | schéma : tables, colonnes, contraintes (V1 à V15, V21) | partout |
+| `db/migration` | schéma PostgreSQL : `V21__postgresql_baseline.sql` (état complet), puis V22… | partout |
 | `db/test-data` | données fictives | développement et CI |
-| `db/real-data` | reprise des données réelles (V16 à V20), déjà appliquée en production | nulle part |
+| `db/mysql-legacy` | anciennes migrations MySQL V1 à V15 et V21, pour mémoire | nulle part |
+| `db/real-data` | reprise des données réelles sous MySQL (V16 à V20) | nulle part |
 
-Hibernate ne crée ni ne modifie jamais les tables (`ddl-auto=validate`) : toute évolution du
-schéma passe par une nouvelle migration `V22__...sql` dans `db/migration`.
+Hibernate (l'implémentation de JPA utilisée par Spring Boot) ne crée ni ne modifie jamais les
+tables (`ddl-auto=validate`) : toute évolution du schéma passe par une nouvelle migration
+`V22__...sql` dans `db/migration`. Les requêtes du code sont écrites en JPQL, indépendant de la
+base : le passage de MySQL à PostgreSQL (version 1.4.0) n'a demandé que le schéma SQL, le pilote,
+les données de test et trois annotations de colonnes (`citext`, `jsonb`).
+
+**Passage de la production.** `scripts/tools/copy_mysql_to_postgresql.py` recopie toutes les
+tables de MySQL vers PostgreSQL en une transaction et n'affiche que le nombre de lignes par table ;
+la CI le rejoue à chaque modification sur des données fictives (job `mysql-to-postgresql-copy`).
 
 ## Routes
 
@@ -138,7 +146,7 @@ Liste complète avec les versions exactes : [`DEPENDANCES.md`](DEPENDANCES.md).
 
 | Workflow | Vérifie |
 |---|---|
-| `ci.yml` | compilation, démarrage sur MySQL 8.4 avec les données de test, tests de fumée et de sécurité, repli de port, mise à jour de la production, installation Docker complète |
+| `ci.yml` | compilation, démarrage sur PostgreSQL 18 avec les données de test, tests de fumée et de sécurité, repli de port, mise à jour de la production, installation Docker complète |
 | `portable-kit.yml` | fabrication du kit, essai sur une machine vierge, publication |
 | `load-test.yml` | tenue en charge (20 à 200 utilisateurs simultanés) |
 | `keep-awake.yml` | réveil périodique du serveur Render (offre gratuite) |
@@ -146,7 +154,7 @@ Liste complète avec les versions exactes : [`DEPENDANCES.md`](DEPENDANCES.md).
 ## Développement sans Docker pour l'API
 
 ```bash
-./scripts/install.sh          # une fois, pour MySQL et le fichier .env
+./scripts/install.sh          # une fois, pour PostgreSQL et le fichier .env
 docker compose stop api         # libère le port de l'API
 ./mvnw spring-boot:run          # relit .env, rechargement à chaud (DevTools)
 ```

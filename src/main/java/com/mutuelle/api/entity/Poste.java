@@ -37,7 +37,8 @@ public class Poste {
     @NotBlank(message = "Le login est obligatoire")
     @Email(message = "Le login doit respecter le format d'une adresse courriel")
     @Pattern(regexp = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$", message = "Le login doit respecter le format d'une adresse courriel")
-    @Column(name = "login", nullable = false, unique = true)
+    // CITEXT (PostgreSQL) : comparaison et unicité sans tenir compte des majuscules, comme sous MySQL
+    @Column(name = "login", nullable = false, unique = true, columnDefinition = "citext")
     private String login;
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
