@@ -17,6 +17,8 @@ puis rejoué par la CI sur des données fictives pour vérifier la procédure.
 Connexions (variables d'environnement, jamais écrites dans le code) :
     MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD, MYSQL_SSL (true/false)
     POSTGRES_URL   ex. postgresql://user:motdepasse@hote:port/base?sslmode=require
+    ou, sans URL (mot de passe quelconque, sans encodage) :
+    PG_HOST, PG_PORT, PG_DATABASE, PG_USER, PG_PASSWORD (connexion chiffrée sslmode=require)
 
 Dépendances : pip install pymysql "psycopg[binary]"
 """
@@ -43,6 +45,15 @@ def mysql_connection():
         database=os.environ["MYSQL_DATABASE"], charset="utf8mb4", **ssl)
 
 
+def postgres_connection():
+    if os.environ.get("POSTGRES_URL"):
+        return psycopg.connect(os.environ["POSTGRES_URL"])
+    return psycopg.connect(
+        host=os.environ["PG_HOST"], port=int(os.environ.get("PG_PORT", "5432")),
+        dbname=os.environ["PG_DATABASE"], user=os.environ["PG_USER"],
+        password=os.environ["PG_PASSWORD"], sslmode="require")
+
+
 def postgres_columns(cursor, table):
     cursor.execute(
         "SELECT column_name, data_type FROM information_schema.columns "
@@ -62,7 +73,7 @@ def convert(value, pg_type):
 
 def main():
     source = mysql_connection()
-    with psycopg.connect(os.environ["POSTGRES_URL"]) as target:
+    with postgres_connection() as target:
         with target.cursor() as pg:
             pg.execute("TRUNCATE " + ", ".join(TABLES) + " CASCADE")
             for table in TABLES:
