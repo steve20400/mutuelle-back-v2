@@ -90,6 +90,29 @@ if (-not (Test-Path .env)) {
     Write-Info '.env créé à partir de .env.example (clé JWT générée)'
 } else {
     Write-Info '.env existant conservé'
+    $exampleLines = @(Get-Content .env.example | Where-Object { $_ -match '^[A-Z_][A-Z0-9_]*=' })
+    function Get-ExampleVar([string]$name) {
+        $line = $exampleLines | Where-Object { $_ -match "^$name=" } | Select-Object -Last 1
+        if ($line) { return $line.Substring($name.Length + 1) } else { return '' }
+    }
+    # .env créé avant le passage à PostgreSQL (version 1.4.0) : ports et options MySQL
+    if (Select-String -Path .env -Pattern '^DB_ROOT_PASSWORD=' -Quiet) {
+        foreach ($key in @('DB_PORTS', 'DB_PORT', 'DB_OPTIONS')) { Set-EnvVar $key (Get-ExampleVar $key) }
+        $kept = @(Get-Content .env | Where-Object { $_ -notmatch '^DB_ROOT_PASSWORD=' })
+        [System.IO.File]::WriteAllLines((Join-Path $RootDir '.env'), [string[]]$kept, (New-Object System.Text.UTF8Encoding $false))
+        Write-Info ".env de l'époque MySQL adapté à PostgreSQL (ports et options de la base)"
+    }
+    # Version de l'API toujours celle du dépôt, et réglages apparus depuis ajoutés
+    Set-EnvVar 'API_VERSION' (Get-ExampleVar 'API_VERSION')
+    $added = @()
+    foreach ($line in $exampleLines) {
+        $key = $line.Substring(0, $line.IndexOf('='))
+        if (-not (Select-String -Path .env -Pattern "^$key=" -Quiet)) {
+            Set-EnvVar $key (Get-ExampleVar $key)
+            $added += $key
+        }
+    }
+    if ($added.Count -gt 0) { Write-Info ("réglages ajoutés depuis .env.example : " + ($added -join ' ')) }
 }
 
 # =============================================================================

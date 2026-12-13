@@ -110,6 +110,22 @@ if [ ! -f .env ]; then
   info ".env créé à partir de .env.example (clé JWT générée)"
 else
   info ".env existant conservé"
+  example_var() { grep -E "^$1=" .env.example | tail -1 | cut -d= -f2-; }
+  # .env créé avant le passage à PostgreSQL (version 1.4.0) : ports et options MySQL
+  if grep -qE '^DB_ROOT_PASSWORD=' .env; then
+    for key in DB_PORTS DB_PORT DB_OPTIONS; do write_var "$key" "$(example_var "$key")"; done
+    tmp_file="$(mktemp)"
+    grep -vE '^DB_ROOT_PASSWORD=' .env > "$tmp_file" || true
+    cat "$tmp_file" > .env && rm -f "$tmp_file"
+    info ".env de l'époque MySQL adapté à PostgreSQL (ports et options de la base)"
+  fi
+  # Version de l'API toujours celle du dépôt, et réglages apparus depuis ajoutés
+  write_var API_VERSION "$(example_var API_VERSION)"
+  added=""
+  for key in $(grep -oE '^[A-Z_][A-Z0-9_]*=' .env.example | tr -d '='); do
+    grep -qE "^$key=" .env || { write_var "$key" "$(example_var "$key")"; added="$added $key"; }
+  done
+  [ -z "$added" ] || info "réglages ajoutés depuis .env.example :$added"
 fi
 
 # =============================================================================
