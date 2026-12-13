@@ -31,6 +31,16 @@ jobs:
       - name: Recuperer le code
         uses: actions/checkout@v5
 
+      # Ce fichier est aussi sur main pour que GitHub affiche le bouton « Run workflow ».
+      # Avant la fusion, main est encore en MySQL : il faut choisir la branche
+      # passage/postgresql dans « Use workflow from ».
+      - name: Verifier la branche choisie
+        run: |
+          if ! grep -q "<artifactId>postgresql</artifactId>" pom.xml; then
+            echo "::error::Cette branche est encore en MySQL. Relancer en choisissant passage/postgresql dans « Use workflow from »."
+            exit 1
+          fi
+
       - name: Installer le JDK 21
         uses: actions/setup-java@v5
         with:
