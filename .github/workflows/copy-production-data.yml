@@ -1,0 +1,94 @@
+name: Copie de la production MySQL vers PostgreSQL
+
+# Lancement manuel uniquement (onglet Actions > ce workflow > « Run workflow »), une seule
+# fois, au moment du passage de la production à PostgreSQL (version 1.4.0) :
+#   1. démarre l'API sur la base PostgreSQL d'Aiven, vide : Flyway y crée le schéma ;
+#   2. recopie toutes les tables de la base MySQL de production (scripts/tools/
+#      copy_mysql_to_postgresql.py), en une transaction ;
+#   3. n'affiche que le nombre de lignes par table, des deux côtés. Aucune donnée n'est lue
+#      ni affichée.
+# Relancer est sans danger : la base PostgreSQL est vidée puis remplie à nouveau, ce qui
+# permet de refaire la copie juste avant de changer l'adresse de la base sur Render.
+#
+# Secrets du dépôt à créer par le propriétaire (Settings > Secrets and variables > Actions),
+# avec les valeurs affichées par la console Aiven :
+#   MYSQL_HOST  MYSQL_PORT  MYSQL_DATABASE  MYSQL_USER  MYSQL_PASSWORD   (base actuelle)
+#   PG_HOST     PG_PORT     PG_DATABASE     PG_USER     PG_PASSWORD      (nouvelle base)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Écrire COPIER pour confirmer (la base PostgreSQL sera vidée puis remplie)"
+        required: true
+
+jobs:
+  copy:
+    if: ${{ inputs.confirmation == 'COPIER' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v5
+
+      # Ce fichier est aussi sur main pour que GitHub affiche le bouton « Run workflow ».
+      # Avant la fusion, main est encore en MySQL : il faut choisir la branche
+      # passage/postgresql dans « Use workflow from ».
+      - name: Verifier la branche choisie
+        run: |
+          if ! grep -q "<artifactId>postgresql</artifactId>" pom.xml; then
+            echo "::error::Cette branche est encore en MySQL. Relancer en choisissant passage/postgresql dans « Use workflow from »."
+            exit 1
+          fi
+
+      - name: Installer le JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Compiler le jar
+        run: mvn -B -q -DskipTests package
+
+      - name: Schema PostgreSQL cree par l'API (Flyway)
+        env:
+          DB_HOST: ${{ secrets.PG_HOST }}
+          DB_PORT: ${{ secrets.PG_PORT }}
+          DB_NAME: ${{ secrets.PG_DATABASE }}
+          DB_USER: ${{ secrets.PG_USER }}
+          DB_PASSWORD: ${{ secrets.PG_PASSWORD }}
+          DB_OPTIONS: sslmode=require
+          PORT: 8080
+        run: |
+          java -jar target/*.jar > schema.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 100); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello)" = "200" ] && break
+            if ! kill -0 $pid 2>/dev/null; then
+              grep -E "Caused by|APPLICATION FAILED" schema.log | grep -v "^[[:space:]]*at " | tail -4 | cut -c1-250 | sed 's/^/::error::/'
+              exit 1
+            fi
+            sleep 3
+          done
+          kill $pid; sleep 5
+
+      - name: Copie des donnees (seuls les nombres de lignes sont affiches)
+        env:
+          MYSQL_HOST: ${{ secrets.MYSQL_HOST }}
+          MYSQL_PORT: ${{ secrets.MYSQL_PORT }}
+          MYSQL_DATABASE: ${{ secrets.MYSQL_DATABASE }}
+          MYSQL_USER: ${{ secrets.MYSQL_USER }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_SSL: "true"
+          PG_HOST: ${{ secrets.PG_HOST }}
+          PG_PORT: ${{ secrets.PG_PORT }}
+          PG_DATABASE: ${{ secrets.PG_DATABASE }}
+          PG_USER: ${{ secrets.PG_USER }}
+          PG_PASSWORD: ${{ secrets.PG_PASSWORD }}
+        run: |
+          pip install --quiet pymysql "psycopg[binary]"
+          python3 scripts/tools/copy_mysql_to_postgresql.py | tee copie.txt
+          { echo "## Copie de la production"; echo; echo '```'; cat copie.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Les nombres de lignes sont aussi remontés en annotation, lisible sans se connecter
+          echo "::notice title=Copie de la production::$(tail -n +2 copie.txt | tr -s ' ' | tr '\n' ';')"
