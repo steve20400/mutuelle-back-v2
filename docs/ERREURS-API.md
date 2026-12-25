@@ -67,7 +67,8 @@ savoir ce qui s'est passé : il lit `code`.
 | `CONFIRMATION_NOT_REQUIRED` | 409 | Cette demande n'a pas besoin d'être confirmée. |
 | `NO_FISCAL_YEAR` | 409 | Aucun exercice en cours. Opération impossible. |
 | `FISCAL_YEAR_ALREADY_OPEN` | 409 | Un exercice est déjà en cours. |
-| `FISCAL_YEAR_HAS_ACTIVE_LOANS` | 409 | Des emprunts ne sont pas encore remboursés. |
+| `FISCAL_YEAR_HAS_ACTIVE_LOANS` | 409 | Des emprunts sont encore non remboursés. |
+| `FISCAL_YEAR_CLOSE_HAS_ACTIVE_LOANS` | 409 | Impossible de clôturer l'exercice : des prêts sont en cours. |
 | `NO_MEMBERS` | 409 | Aucun membre n'est enregistré dans la mutuelle. |
 | `NO_ACTIVE_MEMBERS` | 409 | Aucun membre actif pour répartir les renflouements d'inscription et de solidarité. |
 | `SETTINGS_NOT_INITIALIZED` | 409 | Les paramètres généraux n'ont pas encore été enregistrés. |

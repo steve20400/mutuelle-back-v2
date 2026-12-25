@@ -60,7 +60,15 @@ public enum ErrorCode {
     // -------------------------------------------------------------------------
     NO_FISCAL_YEAR(HttpStatus.CONFLICT, "Aucun exercice en cours. Opération impossible."),
     FISCAL_YEAR_ALREADY_OPEN(HttpStatus.CONFLICT, "Un exercice est déjà en cours."),
-    FISCAL_YEAR_HAS_ACTIVE_LOANS(HttpStatus.CONFLICT, "Des emprunts ne sont pas encore remboursés."),
+    /**
+     * Ouverture d'un exercice bloquée par des emprunts en cours. Le secrétaire général
+     * peut passer outre ({@code force}), d'où un code distinct de la clôture.
+     * Le texte conserve « non remboursés » : l'écran de gestion du mobile le reconnaît
+     * encore au message, en attendant de passer au code (tâche T0, partie mobile).
+     */
+    FISCAL_YEAR_HAS_ACTIVE_LOANS(HttpStatus.CONFLICT, "Des emprunts sont encore non remboursés."),
+    /** Clôture bloquée par des emprunts en cours. Aucun passage en force possible. */
+    FISCAL_YEAR_CLOSE_HAS_ACTIVE_LOANS(HttpStatus.CONFLICT, "Impossible de clôturer l'exercice : des prêts sont en cours."),
     NO_MEMBERS(HttpStatus.CONFLICT, "Aucun membre n'est enregistré dans la mutuelle."),
     NO_ACTIVE_MEMBERS(HttpStatus.CONFLICT, "Aucun membre actif pour répartir les renflouements d'inscription et de solidarité."),
     SETTINGS_NOT_INITIALIZED(HttpStatus.CONFLICT, "Les paramètres généraux n'ont pas encore été enregistrés."),

@@ -166,7 +166,7 @@ public class ExerciceService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.NO_FISCAL_YEAR));
 
         if (pretRepository.existsByStatut("non rembourse")) {
-            throw new BusinessException(ErrorCode.FISCAL_YEAR_HAS_ACTIVE_LOANS);
+            throw new BusinessException(ErrorCode.FISCAL_YEAR_CLOSE_HAS_ACTIVE_LOANS);
         }
 
         active.setStatut("ferme");
