@@ -250,15 +250,24 @@ jobs:
             -d '{"login":"tresorier@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration | jq -r '.token // empty')
           check "jeton du tresorier" true "$([ -n "$tr_token" ] && echo true || echo false)"
           if [ -n "$pending_id" ] && [ -n "$tr_token" ]; then
+            # --max-time borne chaque requete : sans lui, une requete sans reponse
+            # bloquerait le job entier jusqu'a sa limite de 30 minutes.
             rm -f concurrence.txt
             for i in $(seq 1 20); do
-              ( echo "$(http_status -X POST -H "Authorization: Bearer $tr_token" $API/api/versements/$pending_id/accepter)" >> concurrence.txt ) &
+              ( echo "$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -X POST \
+                  -H "Authorization: Bearer $tr_token" $API/api/versements/$pending_id/accepter)" >> concurrence.txt ) &
             done
             wait
             acceptes=$(grep -c '^200$' concurrence.txt || true)
             conflits=$(grep -c '^409$' concurrence.txt || true)
+            repondues=$(grep -cv '^000$' concurrence.txt || true)
+            echo "Codes obtenus sur 20 validations simultanees :"
+            sort concurrence.txt | uniq -c | sed 's/^/  /'
+            { echo; echo "Codes obtenus sur 20 validations simultanees du meme versement :"; echo;
+              echo '```'; sort concurrence.txt | uniq -c; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            check "20 validations simultanees : toutes repondues" 20 "$repondues"
             check "20 validations simultanees : une seule acceptee" 1 "$acceptes"
-            check "20 validations simultanees : 19 conflits" 19 "$conflits"
+            check "20 validations simultanees : les 19 autres en conflit" 19 "$conflits"
           else
             echo "::error::impossible de tester la concurrence (versement ou jeton manquant)"
             failures=$((failures + 1))
