@@ -235,7 +235,7 @@ Endpoint : `POST /api/exercices/cloturer`.
 
 ### Exigence exercice
 
-Sans exercice en cours, toute opération financière échoue avec : *« Aucun exercice en cours. Opération impossible. »*
+Sans exercice en cours, toute opération financière échoue avec : *« Aucun exercice en cours. Opération impossible. »* (code `NO_FISCAL_YEAR`, HTTP 409 depuis la tâche T0 — voir [ERREURS-API.md](ERREURS-API.md)).
 
 Le frontend affiche une bannière `ExerciceBanner` lorsque l’exercice n’est pas ouvert.
 

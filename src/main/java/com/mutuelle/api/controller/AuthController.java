@@ -5,6 +5,8 @@ import com.mutuelle.api.dto.LoginRequest;
 import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.dto.RefreshTokenRequest;
 import com.mutuelle.api.entity.Membre;
+import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.entity.Poste;
 import com.mutuelle.api.service.JwtService;
 import com.mutuelle.api.service.MembreService;
@@ -44,10 +46,7 @@ public class AuthController {
                     .refreshToken(tokens.refreshToken())
                     .build());
         }
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(LoginResponse.builder()
-                .success(false)
-                .message("Adresse courriel ou mot de passe incorrect")
-                .build());
+        throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
     }
 
     @PostMapping("/login-administration")
@@ -63,10 +62,7 @@ public class AuthController {
                     .refreshToken(tokens.refreshToken())
                     .build());
         }
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(LoginResponse.builder()
-                .success(false)
-                .message("Identifiant (login) ou mot de passe de poste incorrect")
-                .build());
+        throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
     }
 
     @PostMapping("/refresh")
@@ -78,9 +74,6 @@ public class AuthController {
                         .token(tokens.accessToken())
                         .refreshToken(tokens.refreshToken())
                         .build()))
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(LoginResponse.builder()
-                        .success(false)
-                        .message("Session expirée, veuillez vous reconnecter")
-                        .build()));
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
     }
 }

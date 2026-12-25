@@ -1,6 +1,9 @@
 package com.mutuelle.api.service;
 
 import com.mutuelle.api.entity.*;
+import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.ErrorCode;
+import com.mutuelle.api.security.CurrentAccount;
 import com.mutuelle.api.repository.MembreRepository;
 import com.mutuelle.api.repository.ParametresGenerauxRepository;
 import com.mutuelle.api.repository.VersementRepository;
@@ -34,21 +37,25 @@ public class VersementService {
     @Autowired
     private ExerciceService exerciceService;
 
+    @Autowired
+    private CurrentAccount currentAccount;
+
     public Versement demanderInscription(String membreId, BigDecimal montant) {
+        currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
-                .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + membreId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 
         BigDecimal montantRequis = membre.getDetteInscription();
         if (montantRequis == null) {
             montantRequis = BigDecimal.ZERO;
         }
         if (montantRequis.compareTo(BigDecimal.ZERO) <= 0 || Boolean.TRUE.equals(membre.getInscriptionPayee())) {
-            throw new IllegalArgumentException("L'inscription de ce membre est déjà soldée.");
+            throw new BusinessException(ErrorCode.REGISTRATION_ALREADY_SETTLED);
         }
 
         if (montant == null || montant.compareTo(montantRequis) != 0) {
-            throw new IllegalArgumentException("Le montant reçu ne correspond pas au reste d'inscription dû (" + montantRequis + ")");
+            throw new BusinessException(ErrorCode.AMOUNT_MISMATCH, "expected", montantRequis);
         }
 
         Versement versement = Versement.builder()
@@ -69,12 +76,13 @@ public class VersementService {
     }
 
     public Versement demanderSolidarite(String membreId, BigDecimal montant) {
+        currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
-                .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + membreId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 
         if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Le montant doit être supérieur à zéro");
+            throw new BusinessException(ErrorCode.AMOUNT_TOO_LOW, "min", BigDecimal.ZERO);
         }
 
         BigDecimal detteActuelle = membre.getDetteSolidarite();
@@ -83,7 +91,7 @@ public class VersementService {
         }
 
         if (montant.compareTo(detteActuelle) > 0) {
-            throw new IllegalArgumentException("Le montant du versement (" + montant + ") dépasse la dette de solidarité actuelle (" + detteActuelle + ")");
+            throw new BusinessException(ErrorCode.AMOUNT_TOO_HIGH, "max", detteActuelle);
         }
 
         Versement versement = Versement.builder()
@@ -104,12 +112,13 @@ public class VersementService {
     }
 
     public Versement demanderEpargne(String membreId, BigDecimal montant) {
+        currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
-                .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + membreId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 
         if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Le montant doit être supérieur à zéro");
+            throw new BusinessException(ErrorCode.AMOUNT_TOO_LOW, "min", BigDecimal.ZERO);
         }
 
         Versement versement = Versement.builder()
@@ -152,10 +161,10 @@ public class VersementService {
     public Versement accepterVersement(String versementId) {
         exerciceService.requireExerciceEnCours();
         Versement versement = versementRepository.findById(versementId)
-                .orElseThrow(() -> new IllegalArgumentException("Versement avec l'id " + versementId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.PAYMENT_NOT_FOUND));
 
         if (versement.getStatut() != StatutVersement.en_attente) {
-            throw new IllegalStateException("Le versement n'est pas en attente, statut actuel : " + versement.getStatut());
+            throw new BusinessException(ErrorCode.INVALID_STATUS, "status", versement.getStatut());
         }
 
         versement.setStatut(StatutVersement.accepte);
@@ -251,10 +260,10 @@ public class VersementService {
     public Versement refuserVersement(String versementId) {
         exerciceService.requireExerciceEnCours();
         Versement versement = versementRepository.findById(versementId)
-                .orElseThrow(() -> new IllegalArgumentException("Versement avec l'id " + versementId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.PAYMENT_NOT_FOUND));
 
         if (versement.getStatut() != StatutVersement.en_attente) {
-            throw new IllegalStateException("Le versement n'est pas en attente, statut actuel : " + versement.getStatut());
+            throw new BusinessException(ErrorCode.INVALID_STATUS, "status", versement.getStatut());
         }
 
         versement.setStatut(StatutVersement.refuse);

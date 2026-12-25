@@ -119,6 +119,15 @@ else
     cat "$tmp_file" > .env && rm -f "$tmp_file"
     info ".env de l'époque MySQL adapté à PostgreSQL (ports et options de la base)"
   fi
+  # .env créé avant la tâche T0 : le jeton n'était pas exigé, et la clé pouvait être vide
+  if grep -qE '^SECURITY_JWT_REQUIRED=false' .env; then
+    write_var SECURITY_JWT_REQUIRED true
+    info "jeton désormais exigé (SECURITY_JWT_REQUIRED=true)"
+  fi
+  if grep -qE '^SECURITY_JWT_SECRET=$' .env; then
+    write_var SECURITY_JWT_SECRET "$(head -c 48 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    info "clé de signature JWT générée"
+  fi
   # Version de l'API toujours celle du dépôt, et réglages apparus depuis ajoutés
   write_var API_VERSION "$(example_var API_VERSION)"
   added=""

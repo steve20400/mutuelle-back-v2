@@ -19,6 +19,16 @@ public class Remboursement {
     @Column(name = "id", length = 36, nullable = false)
     private String id;
 
+    /**
+     * Compteur de modifications, géré par Hibernate (tâche T0). Deux validations
+     * simultanées de la même ligne ne peuvent plus aboutir toutes les deux : la
+     * seconde ne retrouve pas sa version et reçoit 409 OPERATION_ALREADY_PROCESSED.
+     * Jamais renseigné à la main.
+     */
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     @NotNull
     @Column(name = "date_remboursement", nullable = false)
     private LocalDateTime dateRemboursement;

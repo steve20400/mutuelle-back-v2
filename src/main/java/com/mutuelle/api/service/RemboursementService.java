@@ -1,6 +1,9 @@
 package com.mutuelle.api.service;
 
 import com.mutuelle.api.entity.Exercice;
+import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.ErrorCode;
+import com.mutuelle.api.security.CurrentAccount;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.entity.ParametresGeneraux;
 import com.mutuelle.api.entity.Pret;
@@ -51,6 +54,9 @@ public class RemboursementService {
     @Autowired
     private ExerciceService exerciceService;
 
+    @Autowired
+    private CurrentAccount currentAccount;
+
     public List<Pret> obtenirTousPrets() {
         return pretRepository.findAllByOrderByDatePretDesc();
     }
@@ -66,17 +72,20 @@ public class RemboursementService {
     public Remboursement demanderRemboursement(String pretId, BigDecimal montant) {
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Pret pret = pretRepository.findById(pretId)
-                .orElseThrow(() -> new IllegalArgumentException("L'emprunt avec l'id " + pretId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.LOAN_NOT_FOUND));
 
         if (!"non rembourse".equals(pret.getStatut())) {
-            throw new IllegalStateException("L'emprunt est déjà remboursé");
+            throw new BusinessException(ErrorCode.LOAN_ALREADY_REPAID);
         }
 
         if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Le montant du remboursement doit être strictement positif");
+            throw new BusinessException(ErrorCode.AMOUNT_TOO_LOW, "min", BigDecimal.ZERO);
         }
 
         Membre membre = pret.getMembre();
+        // Un remboursement se déclare pour son propre emprunt : l'identifiant voyage dans le
+        // corps de la demande, donc le contrôle par rôle de SecurityConfig ne suffit pas.
+        currentAccount.requireSelfOrBoard(membre != null ? membre.getId() : null);
         BigDecimal detteMembre = membre.getDette() != null ? membre.getDette() : BigDecimal.ZERO;
         BigDecimal dejaEnAttente = remboursementRepository.sumMontantByPretIdAndStatut(pretId, "en_attente_tr");
         if (dejaEnAttente == null) {
@@ -88,12 +97,7 @@ public class RemboursementService {
         }
 
         if (montant.compareTo(restePayable) > 0) {
-            throw new IllegalArgumentException(
-                    "Le montant du remboursement (" + montant + ") dépasse le reste à rembourser disponible ("
-                            + restePayable + "). Dette actuelle: " + detteMembre
-                            + (dejaEnAttente.compareTo(BigDecimal.ZERO) > 0
-                            ? ", déjà en attente de validation: " + dejaEnAttente
-                            : ""));
+            throw new BusinessException(ErrorCode.AMOUNT_TOO_HIGH, "max", restePayable);
         }
 
         Remboursement remboursement = Remboursement.builder()
@@ -120,10 +124,10 @@ public class RemboursementService {
     public Remboursement validerRemboursement(String remboursementId) {
         exerciceService.requireExerciceEnCours();
         Remboursement remboursement = remboursementRepository.findById(remboursementId)
-                .orElseThrow(() -> new IllegalArgumentException("Le remboursement avec l'id " + remboursementId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.REPAYMENT_NOT_FOUND));
 
         if (!"en_attente_tr".equals(remboursement.getStatut())) {
-            throw new IllegalStateException("Le remboursement n'est pas en attente de validation, statut actuel : " + remboursement.getStatut());
+            throw new BusinessException(ErrorCode.INVALID_STATUS, "status", remboursement.getStatut());
         }
 
         remboursement.setStatut("valide_tr");
@@ -167,13 +171,10 @@ public class RemboursementService {
     public Remboursement refuserRemboursement(String remboursementId) {
         exerciceService.requireExerciceEnCours();
         Remboursement remboursement = remboursementRepository.findById(remboursementId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Le remboursement avec l'id " + remboursementId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.REPAYMENT_NOT_FOUND));
 
         if (!"en_attente_tr".equals(remboursement.getStatut())) {
-            throw new IllegalStateException(
-                    "Le remboursement n'est pas en attente de validation, statut actuel : "
-                            + remboursement.getStatut());
+            throw new BusinessException(ErrorCode.INVALID_STATUS, "status", remboursement.getStatut());
         }
 
         remboursement.setStatut("refuse_tr");
@@ -237,20 +238,15 @@ public class RemboursementService {
     public void appliquerPenalite(String pretId) {
         exerciceService.requireExerciceEnCours();
         Pret pret = pretRepository.findById(pretId)
-                .orElseThrow(() -> new IllegalArgumentException("L'emprunt avec l'id " + pretId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.LOAN_NOT_FOUND));
 
         if (!"non rembourse".equals(pret.getStatut())) {
-            throw new IllegalStateException("L'emprunt est déjà remboursé");
+            throw new BusinessException(ErrorCode.LOAN_ALREADY_REPAID);
         }
 
         LocalDateTime now = simulationClock.now();
         if (now.isBefore(pret.getDateEcheance())) {
-            throw new IllegalStateException(
-                    "L'emprunt n'est pas encore arrivé à échéance (échéance: "
-                            + pret.getDateEcheance()
-                            + ", date actuelle: "
-                            + now
-                            + ")");
+            throw new BusinessException(ErrorCode.LOAN_NOT_DUE, "dueDate", pret.getDateEcheance());
         }
 
         ParametresGeneraux params = parametresGenerauxService.getParametres();
@@ -266,7 +262,7 @@ public class RemboursementService {
 
         BigDecimal epargneActuelle = membre.getEpargne() != null ? membre.getEpargne() : BigDecimal.ZERO;
         if (epargneActuelle.compareTo(montantADeduire) < 0) {
-            throw new IllegalStateException("Le membre n'a pas assez d'épargne (" + epargneActuelle + ") pour payer la pénalité (" + montantADeduire + ")");
+            throw new BusinessException(ErrorCode.INSUFFICIENT_SAVINGS, "available", epargneActuelle);
         }
 
         membre.setEpargne(epargneActuelle.subtract(montantADeduire));

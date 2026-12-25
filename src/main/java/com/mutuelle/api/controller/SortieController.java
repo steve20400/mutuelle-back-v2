@@ -70,81 +70,49 @@ public class SortieController {
 
     @PostMapping("/sorties/demande-pret")
     public ResponseEntity<?> demanderPret(@Valid @RequestBody DemandePretRequest request) {
-        try {
-            Sortie sortie = sortieService.demanderPret(request.getMembreId(), request.getMontant());
-            return ResponseEntity.ok(sortie);
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(new EligibilityResponse(false, e.getMessage()));
-        }
+        Sortie sortie = sortieService.demanderPret(request.getMembreId(), request.getMontant());
+        return ResponseEntity.ok(sortie);
     }
 
     @PostMapping("/sorties/demande-retrait")
     public ResponseEntity<?> demanderRetrait(@Valid @RequestBody DemandeRetraitRequest request) {
-        try {
-            Sortie sortie = sortieService.demanderRetrait(request.getMembreId(), request.getMontant());
-            return ResponseEntity.ok(sortie);
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(new EligibilityResponse(false, e.getMessage()));
-        }
+        Sortie sortie = sortieService.demanderRetrait(request.getMembreId(), request.getMontant());
+        return ResponseEntity.ok(sortie);
     }
 
     @PostMapping("/sorties/demande-aide")
     public ResponseEntity<?> demanderAide(@Valid @RequestBody DemandeAideRequest request) {
-        try {
-            Sortie sortie = sortieService.demanderAide(request.getMembreId(), request.getTypeAide());
-            return ResponseEntity.ok(sortie);
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(new EligibilityResponse(false, e.getMessage()));
-        }
+        Sortie sortie = sortieService.demanderAide(request.getMembreId(), request.getTypeAide());
+        return ResponseEntity.ok(sortie);
     }
 
     @PostMapping("/sorties/{id}/accepter-sg")
     public ResponseEntity<?> accepterSg(@PathVariable String id) {
-        try {
-            Sortie sortie = sortieService.accepterSg(id);
-            return ResponseEntity.ok(sortie);
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(new EligibilityResponse(false, e.getMessage()));
-        }
+        Sortie sortie = sortieService.accepterSg(id);
+        return ResponseEntity.ok(sortie);
     }
 
     @PostMapping("/sorties/{id}/refuser-sg")
     public ResponseEntity<?> refuserSg(@PathVariable String id) {
-        try {
-            Sortie sortie = sortieService.refuserSg(id);
-            return ResponseEntity.ok(sortie);
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(new EligibilityResponse(false, e.getMessage()));
-        }
+        Sortie sortie = sortieService.refuserSg(id);
+        return ResponseEntity.ok(sortie);
     }
 
     @PostMapping("/sorties/{id}/accepter-tr")
     public ResponseEntity<?> accepterTr(@PathVariable String id) {
-        try {
-            Sortie sortie = sortieService.accepterTr(id);
-            return ResponseEntity.ok(sortie);
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(new EligibilityResponse(false, e.getMessage()));
-        }
+        Sortie sortie = sortieService.accepterTr(id);
+        return ResponseEntity.ok(sortie);
     }
 
     @PostMapping("/sorties/{id}/refuser-tr")
     public ResponseEntity<?> refuserTr(@PathVariable String id) {
-        try {
-            Sortie sortie = sortieService.refuserTr(id);
-            return ResponseEntity.ok(sortie);
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(new EligibilityResponse(false, e.getMessage()));
-        }
+        Sortie sortie = sortieService.refuserTr(id);
+        return ResponseEntity.ok(sortie);
     }
 
     @PostMapping("/sorties/{id}/confirmer-membre")
     public ResponseEntity<?> confirmerMembre(@PathVariable String id) {
-        try {
-            Sortie sortie = sortieService.confirmerMembre(id);
-            return ResponseEntity.ok(sortie);
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(new EligibilityResponse(false, e.getMessage()));
-        }
+        Sortie sortie = sortieService.confirmerMembre(id);
+        return ResponseEntity.ok(sortie);
     }
 }

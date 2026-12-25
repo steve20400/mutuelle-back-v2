@@ -102,6 +102,17 @@ if (-not (Test-Path .env)) {
         [System.IO.File]::WriteAllLines((Join-Path $RootDir '.env'), [string[]]$kept, (New-Object System.Text.UTF8Encoding $false))
         Write-Info ".env de l'époque MySQL adapté à PostgreSQL (ports et options de la base)"
     }
+    # .env créé avant la tâche T0 : le jeton n'était pas exigé, et la clé pouvait être vide
+    if (Select-String -Path .env -Pattern '^SECURITY_JWT_REQUIRED=false' -Quiet) {
+        Set-EnvVar 'SECURITY_JWT_REQUIRED' 'true'
+        Write-Info 'jeton désormais exigé (SECURITY_JWT_REQUIRED=true)'
+    }
+    if (Select-String -Path .env -Pattern '^SECURITY_JWT_SECRET=$' -Quiet) {
+        $newSecret = New-Object byte[] 48
+        [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($newSecret)
+        Set-EnvVar 'SECURITY_JWT_SECRET' (($newSecret | ForEach-Object { $_.ToString('x2') }) -join '')
+        Write-Info 'clé de signature JWT générée'
+    }
     # Version de l'API toujours celle du dépôt, et réglages apparus depuis ajoutés
     Set-EnvVar 'API_VERSION' (Get-ExampleVar 'API_VERSION')
     $added = @()
