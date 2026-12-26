@@ -242,7 +242,9 @@ jobs:
           # --- Forme unique des erreurs (ProblemDetail, RFC 9457) ---
           malforme=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
             -d "{\"membreId\":\"$member_id\",\"montant\":\"2000*5\"}" $API/api/versements/epargne)
-          check "montant non numerique : code renvoye" MALFORMED_REQUEST "$(echo "$malforme" | jq -r '.code // empty')"
+          # Depuis la tache T6, un montant illisible a son propre code : l'application peut
+          # pointer le champ du montant au lieu d'afficher un message general.
+          check "montant non numerique : code renvoye" AMOUNT_INVALID_FORMAT "$(echo "$malforme" | jq -r '.code // empty')"
           check "montant non numerique : message present" true "$(echo "$malforme" | jq -r '(.message | length) > 0')"
           sans_jeton=$(curl -s $API/api/membres)
           check "401 sans jeton : code renvoye" UNAUTHENTICATED "$(echo "$sans_jeton" | jq -r '.code // empty')"
