@@ -1,10 +1,7 @@
 package com.mutuelle.api.error;
 
-import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -14,12 +11,15 @@ import java.util.Map;
  * de l'expliquer : {@code new BusinessException(ErrorCode.AMOUNT_TOO_HIGH, "max", 500000)}.
  * {@code GlobalExceptionHandler} la transforme en réponse {@code ProblemDetail}, dans
  * laquelle le client lit le code pour choisir son propre texte, et les paramètres pour le
- * compléter. Le message français est calculé ici pour les clients qui l'affichent tel quel.</p>
+ * compléter.</p>
+ *
+ * <p>Depuis la tâche T1, le texte français n'est plus composé ici : il vient du fichier
+ * {@code i18n/messages.properties} par {@link Messages}, qui est un composant Spring.
+ * Une exception peut être levée n'importe où, y compris là où rien n'est injecté : elle
+ * reste donc volontairement muette. {@link #getMessage()} ne sert qu'aux journaux du
+ * serveur et n'est jamais montré à un utilisateur.</p>
  */
 public class BusinessException extends RuntimeException {
-
-    /** Les montants sont écrits à la française : 500 000, et non 500,000 ou 500000.00. */
-    private static final NumberFormat AMOUNT_FORMAT = NumberFormat.getNumberInstance(Locale.FRANCE);
 
     private final ErrorCode code;
     private final transient Map<String, Object> params;
@@ -29,7 +29,7 @@ public class BusinessException extends RuntimeException {
     }
 
     public BusinessException(ErrorCode code, Map<String, Object> params) {
-        super(render(code, params), null, false, false);
+        super(describe(code, params), null, false, false);
         this.code = code;
         // Une valeur nulle est écartée plutôt que de faire échouer la construction de
         // l'exception : une erreur mal renseignée doit rester une erreur lisible.
@@ -60,28 +60,9 @@ public class BusinessException extends RuntimeException {
         return params;
     }
 
-    /**
-     * Remplace les repères {@code {nom}} du modèle par les paramètres. Un repère sans
-     * paramètre correspondant est laissé tel quel : l'erreur reste lisible même si un
-     * appel a oublié une valeur.
-     */
-    private static String render(ErrorCode code, Map<String, Object> params) {
-        String message = code.messageTemplate();
-        for (Map.Entry<String, Object> param : params.entrySet()) {
-            message = message.replace("{" + param.getKey() + "}",
-                    param.getValue() == null ? "" : format(param.getValue()));
-        }
-        return message;
-    }
-
-    private static String format(Object value) {
-        if (value instanceof BigDecimal amount) {
-            return AMOUNT_FORMAT.format(amount.stripTrailingZeros());
-        }
-        if (value instanceof Number number) {
-            return AMOUNT_FORMAT.format(number);
-        }
-        return String.valueOf(value);
+    /** Pour les journaux du serveur : le code et ses valeurs, pas une phrase. */
+    private static String describe(ErrorCode code, Map<String, Object> params) {
+        return params.isEmpty() ? code.name() : code.name() + " " + params;
     }
 
     /**

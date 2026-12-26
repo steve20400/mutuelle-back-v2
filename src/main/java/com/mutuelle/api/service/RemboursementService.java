@@ -3,6 +3,7 @@ package com.mutuelle.api.service;
 import com.mutuelle.api.entity.Exercice;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
+import com.mutuelle.api.error.Messages;
 import com.mutuelle.api.security.CurrentAccount;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.entity.ParametresGeneraux;
@@ -56,6 +57,9 @@ public class RemboursementService {
 
     @Autowired
     private CurrentAccount currentAccount;
+
+    @Autowired
+    private Messages messages;
 
     public List<Pret> obtenirTousPrets() {
         return pretRepository.findAllByOrderByDatePretDesc();
@@ -227,8 +231,8 @@ public class RemboursementService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("success", true);
         result.put("message", echus.isEmpty()
-                ? "Aucun prêt échu à cette date."
-                : echus.size() + " prêt(s) échu(s) — notifications envoyées.");
+                ? messages.text("success.noLoanDue")
+                : messages.text("success.loansDue", Map.of("count", echus.size())));
         result.put("dateActuelle", now.toString());
         result.put("horlogeSimulee", simulationClock.isSimulee());
         result.put("pretsEchus", echus);

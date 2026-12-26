@@ -5,6 +5,7 @@ import com.mutuelle.api.dto.SoldeTotalResponse;
 import com.mutuelle.api.entity.*;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
+import com.mutuelle.api.error.Messages;
 import com.mutuelle.api.security.CurrentAccount;
 import com.mutuelle.api.repository.*;
 import lombok.extern.slf4j.Slf4j;
@@ -48,6 +49,9 @@ public class SortieService {
     @Autowired
     private CurrentAccount currentAccount;
 
+    @Autowired
+    private Messages messages;
+
     public SoldeTotalResponse obtenirSoldeTotal(String membreId) {
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
@@ -73,25 +77,25 @@ public class SortieService {
         if (!isInscriptionPayee && !isSolidaritePayee) {
             return EligibilityResponse.builder()
                     .eligible(false)
-                    .message("Votre inscription et votre cotisation de solidarité ne sont pas encore à jour.")
+                    .message(messages.text("eligibility.aid.registrationAndSolidarityDue"))
                     .build();
         }
         if (!isInscriptionPayee) {
             return EligibilityResponse.builder()
                     .eligible(false)
-                    .message("Votre droit d'inscription n'est pas encore soldé.")
+                    .message(messages.text("eligibility.aid.registrationDue"))
                     .build();
         }
         if (!isSolidaritePayee) {
             return EligibilityResponse.builder()
                     .eligible(false)
-                    .message("Votre cotisation de solidarité n'est pas encore soldée.")
+                    .message(messages.text("eligibility.aid.solidarityDue"))
                     .build();
         }
 
         return EligibilityResponse.builder()
                 .eligible(true)
-                .message("Vous êtes éligible pour demander une aide.")
+                .message(messages.text("eligibility.aid.allowed"))
                 .build();
     }
 
@@ -173,19 +177,19 @@ public class SortieService {
 
         StringBuilder reason = new StringBuilder();
         if (!isInscriptionPayee) {
-            reason.append("Votre droit d'inscription n'est pas encore soldé. ");
+            reason.append(messages.text("eligibility.loan.registrationDue")).append(' ');
         }
         if (!isSolidaritePayee) {
-            reason.append("Votre cotisation de solidarité n'est pas encore soldée. ");
+            reason.append(messages.text("eligibility.loan.solidarityDue")).append(' ');
         }
         if (!isDetteSolidariteNulle) {
-            reason.append("Il reste un solde de solidarité à régler. ");
+            reason.append(messages.text("eligibility.loan.solidarityBalanceDue")).append(' ');
         }
         if (!isDetteInscriptionNulle) {
-            reason.append("Il reste un solde d'inscription à régler. ");
+            reason.append(messages.text("eligibility.loan.registrationBalanceDue")).append(' ');
         }
         if (!hasNoUnpaidLoan) {
-            reason.append("Vous avez déjà un emprunt non remboursé. ");
+            reason.append(messages.text("eligibility.loan.activeLoan")).append(' ');
         }
 
         if (reason.length() > 0) {
@@ -199,7 +203,7 @@ public class SortieService {
 
         return EligibilityResponse.builder()
                 .eligible(true)
-                .message("Vous êtes éligible pour demander un emprunt.")
+                .message(messages.text("eligibility.loan.allowed"))
                 .montantMaximum(montantMaximum)
                 .facteurEmprunt(facteurEmprunt)
                 .build();

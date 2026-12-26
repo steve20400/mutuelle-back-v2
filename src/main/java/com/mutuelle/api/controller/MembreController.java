@@ -7,6 +7,7 @@ import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
+import com.mutuelle.api.error.Messages;
 import com.mutuelle.api.service.MembreService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,9 @@ public class MembreController {
 
     @Autowired
     private MembreService membreService;
+
+    @Autowired
+    private Messages messages;
 
     @GetMapping
     public ResponseEntity<List<Membre>> getAllMembres() {
@@ -54,7 +58,7 @@ public class MembreController {
                 id, request.getNouveauMotDePasse(), request.getAncienMotDePasse());
         return ResponseEntity.ok(LoginResponse.builder()
                 .success(true)
-                .message("Mot de passe modifié avec succès. Votre compte est maintenant vérifié.")
+                .message(messages.text("success.passwordChanged"))
                 .data(updated)
                 .build());
     }

@@ -45,10 +45,16 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    private final Messages messages;
+
+    public GlobalExceptionHandler(Messages messages) {
+        this.messages = messages;
+    }
+
     /** Règle métier identifiée : le cas normal. */
     @ExceptionHandler(BusinessException.class)
     public ProblemDetail handleBusiness(BusinessException exception, HttpServletRequest request) {
-        return problem(exception.code(), exception.getMessage(), exception.params(), request);
+        return problem(exception.code(), null, exception.params(), request);
     }
 
     /**
@@ -97,13 +103,7 @@ public class GlobalExceptionHandler {
     /** Adresse inconnue : renvoyée dans la même forme que le reste, et non en page HTML. */
     @ExceptionHandler(NoResourceFoundException.class)
     public ProblemDetail handleUnknownRoute(NoResourceFoundException exception, HttpServletRequest request) {
-        ProblemDetail problem = ProblemDetail.forStatus(404);
-        problem.setProperty("code", "ROUTE_NOT_FOUND");
-        problem.setProperty("params", Map.of());
-        problem.setProperty("message", "Cette adresse n'existe pas.");
-        problem.setDetail("Cette adresse n'existe pas.");
-        problem.setProperty("path", request.getRequestURI());
-        return problem;
+        return problem(ErrorCode.ROUTE_NOT_FOUND, null, Map.of(), request);
     }
 
     /** Contrainte de base de données : unicité, clé étrangère. */
@@ -111,21 +111,19 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleDataIntegrity(DataIntegrityViolationException exception,
                                              HttpServletRequest request) {
         log.warn("Contrainte de base violée sur {}", request.getRequestURI(), exception);
-        return problem(ErrorCode.INVALID_STATUS, "Cette donnée entre en conflit avec une autre.", Map.of(), request);
+        return problem(ErrorCode.INVALID_STATUS, null, Map.of(), request);
     }
 
     /**
-     * Filet pour les règles métier qui n'ont pas encore leur propre code. Le message
-     * d'origine, écrit en français par le service, est conservé ; l'avertissement dans
-     * les journaux signale le cas à convertir.
+     * Filet pour les règles métier qui n'auraient pas encore leur propre code. Le message
+     * d'origine n'est pas renvoyé au client : écrit pour un développeur, il peut contenir
+     * des mots techniques, ce que la tâche T1 interdit à l'écran. Il part dans les journaux,
+     * où l'avertissement signale le cas à convertir.
      */
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
     public ProblemDetail handleLegacyRule(RuntimeException exception, HttpServletRequest request) {
         log.warn("Règle métier sans code dédié sur {} : {}", request.getRequestURI(), exception.getMessage());
-        String message = exception.getMessage() == null || exception.getMessage().isBlank()
-                ? ErrorCode.BUSINESS_RULE_VIOLATED.messageTemplate()
-                : exception.getMessage();
-        return problem(ErrorCode.BUSINESS_RULE_VIOLATED, message, Map.of(), request);
+        return problem(ErrorCode.BUSINESS_RULE_VIOLATED, null, Map.of(), request);
     }
 
     /** Tout le reste : le client reçoit un message neutre, la cause reste dans les journaux. */
@@ -135,9 +133,9 @@ public class GlobalExceptionHandler {
         return problem(ErrorCode.INTERNAL_ERROR, null, Map.of(), request);
     }
 
-    private static ProblemDetail problem(ErrorCode code, String message, Map<String, Object> params,
-                                         HttpServletRequest request) {
-        String text = message != null ? message : code.messageTemplate();
+    private ProblemDetail problem(ErrorCode code, String message, Map<String, Object> params,
+                                  HttpServletRequest request) {
+        String text = message != null ? message : messages.error(code, params);
         ProblemDetail problem = ProblemDetail.forStatus(code.status());
         problem.setDetail(text);
         problem.setProperty("code", code.name());
