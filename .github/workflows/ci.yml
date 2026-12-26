@@ -252,12 +252,16 @@ jobs:
           if [ -n "$pending_id" ] && [ -n "$tr_token" ]; then
             # --max-time borne chaque requete : sans lui, une requete sans reponse
             # bloquerait le job entier jusqu'a sa limite de 30 minutes.
+            # N'attendre QUE les requetes : l'application tourne elle aussi en tache de
+            # fond dans ce script, et un « wait » sans argument l'attendrait indefiniment.
             rm -f concurrence.txt
+            pids=""
             for i in $(seq 1 20); do
               ( echo "$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -X POST \
                   -H "Authorization: Bearer $tr_token" $API/api/versements/$pending_id/accepter)" >> concurrence.txt ) &
+              pids="$pids $!"
             done
-            wait
+            for pid in $pids; do wait "$pid" || true; done
             acceptes=$(grep -c '^200$' concurrence.txt || true)
             conflits=$(grep -c '^409$' concurrence.txt || true)
             repondues=$(grep -cv '^000$' concurrence.txt || true)
