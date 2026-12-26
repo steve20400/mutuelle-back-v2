@@ -3,6 +3,8 @@ package com.mutuelle.api.service;
 import com.mutuelle.api.dto.ExerciceCreationResponse;
 import com.mutuelle.api.dto.ReplenishmentShares;
 import com.mutuelle.api.entity.Exercice;
+import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.entity.ParametresGeneraux;
 import com.mutuelle.api.repository.ExerciceRepository;
 import com.mutuelle.api.repository.MembreRepository;
@@ -24,9 +26,6 @@ import java.util.UUID;
 @Slf4j
 public class ExerciceService {
 
-    public static final String MESSAGE_AUCUN_EXERCICE =
-            "Aucun exercice en cours. Opération impossible.";
-
     @Autowired
     private ExerciceRepository exerciceRepository;
 
@@ -45,7 +44,7 @@ public class ExerciceService {
 
     public Exercice requireExerciceEnCours() {
         return getExerciceEnCours()
-                .orElseThrow(() -> new IllegalStateException(MESSAGE_AUCUN_EXERCICE));
+                .orElseThrow(() -> new BusinessException(ErrorCode.NO_FISCAL_YEAR));
     }
 
     public List<Exercice> listerExercices() {
@@ -102,23 +101,22 @@ public class ExerciceService {
 
     public ExerciceCreationResponse ouvrirExercice(boolean force) {
         if (exerciceRepository.findByStatut("en cours").isPresent()) {
-            throw new IllegalStateException("Il y a déjà un exercice en cours.");
+            throw new BusinessException(ErrorCode.FISCAL_YEAR_ALREADY_OPEN);
         }
 
         if (!force && pretRepository.existsByStatut("non rembourse")) {
-            throw new IllegalStateException("Impossible d'ouvrir un exercice car il y a des emprunts non remboursés.");
+            throw new BusinessException(ErrorCode.FISCAL_YEAR_HAS_ACTIVE_LOANS);
         }
 
         ParametresGeneraux parametres = parametresGenerauxService.getParametres();
         long totalMembres = membreRepository.count();
         if (totalMembres == 0) {
-            throw new IllegalStateException("Aucun membre enregistré dans la mutuelle.");
+            throw new BusinessException(ErrorCode.NO_MEMBERS);
         }
 
         long membresActifs = membreRepository.countByEtatNot("Inactif");
         if (membresActifs == 0) {
-            throw new IllegalStateException(
-                    "Aucun membre actif pour répartir les renflouements d'inscription et de solidarité.");
+            throw new BusinessException(ErrorCode.NO_ACTIVE_MEMBERS);
         }
 
         ReplenishmentCalculation calculation = computeReplenishment(parametres, totalMembres, membresActifs);
@@ -165,10 +163,10 @@ public class ExerciceService {
 
     public Exercice cloturerExercice() {
         Exercice active = exerciceRepository.findByStatut("en cours")
-                .orElseThrow(() -> new IllegalStateException("Aucun exercice n'est en cours."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.NO_FISCAL_YEAR));
 
         if (pretRepository.existsByStatut("non rembourse")) {
-            throw new IllegalStateException("Impossible de clôturer l'exercice s'il y a des prêts en cours.");
+            throw new BusinessException(ErrorCode.FISCAL_YEAR_CLOSE_HAS_ACTIVE_LOANS);
         }
 
         active.setStatut("ferme");

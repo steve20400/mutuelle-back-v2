@@ -1,9 +1,10 @@
 package com.mutuelle.api.controller;
 
 import com.mutuelle.api.config.Routes;
-import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.entity.IntitulePoste;
 import com.mutuelle.api.entity.Membre;
+import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.entity.Poste;
 import com.mutuelle.api.service.PosteService;
 import jakarta.validation.Valid;
@@ -30,31 +31,26 @@ public class PosteController {
     public ResponseEntity<Poste> getPosteById(@PathVariable String id) {
         return posteService.getPosteById(id)
                 .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new BusinessException(ErrorCode.POSITION_NOT_FOUND));
     }
 
     @GetMapping("/occupant/{intitule}")
     public ResponseEntity<Membre> getMembreOccupantPoste(@PathVariable String intitule) {
+        IntitulePoste intituleEnum;
         try {
-            IntitulePoste intituleEnum = IntitulePoste.valueOf(intitule.toUpperCase());
-            return posteService.getMembreOccupantPoste(intituleEnum)
-                    .map(ResponseEntity::ok)
-                    .orElse(ResponseEntity.notFound().build());
+            intituleEnum = IntitulePoste.valueOf(intitule.toUpperCase());
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
+            throw new BusinessException(ErrorCode.MALFORMED_REQUEST);
         }
+        return posteService.getMembreOccupantPoste(intituleEnum)
+                .map(ResponseEntity::ok)
+                .orElseThrow(() -> new BusinessException(ErrorCode.POSITION_VACANT));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<?> updatePoste(@PathVariable String id, @Valid @RequestBody Poste poste) {
-        try {
-            Poste updated = posteService.updatePoste(id, poste);
-            return ResponseEntity.ok(updated);
-        } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(new LoginResponse(false, e.getMessage(), null));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.notFound().build();
-        }
+        Poste updated = posteService.updatePoste(id, poste);
+        return ResponseEntity.ok(updated);
     }
 
 }

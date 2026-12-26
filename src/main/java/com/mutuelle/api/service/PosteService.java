@@ -3,6 +3,8 @@ package com.mutuelle.api.service;
 import com.mutuelle.api.entity.IntitulePoste;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.entity.Poste;
+import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.repository.MembreRepository;
 import com.mutuelle.api.repository.PosteRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,7 +51,7 @@ public class PosteService {
 
     public Poste updatePoste(String id, Poste updated) {
         Poste existing = posteRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Poste avec l'id " + id + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.POSITION_NOT_FOUND));
 
         // Les comptes du bureau sont partagés : sans cette vérification, n'importe qui
         // pouvait changer leur mot de passe ou leur identifiant et en bloquer l'accès.
@@ -58,8 +60,7 @@ public class PosteService {
         if (passwordChanged || loginChanged) {
             String currentPassword = updated.getAncienMotDePasse();
             if (currentPassword == null || currentPassword.isBlank() || !passwordService.matches(currentPassword, existing.getMotDePasse())) {
-                throw new IllegalStateException(
-                        "Le mot de passe actuel du poste est obligatoire, et doit être correct, pour changer son mot de passe ou son identifiant.");
+                throw new BusinessException(ErrorCode.WRONG_CURRENT_PASSWORD);
             }
         }
 
@@ -73,7 +74,7 @@ public class PosteService {
         
         if (updated.getMembre() != null && updated.getMembre().getId() != null) {
             Membre membre = membreRepository.findById(updated.getMembre().getId())
-                    .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + updated.getMembre().getId() + " non trouvé"));
+                    .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
             existing.setMembre(membre);
         }
         
@@ -82,12 +83,12 @@ public class PosteService {
 
     public Poste createPoste(Poste poste) {
         if (poste.getMotDePasse() == null || poste.getMotDePasse().trim().isEmpty()) {
-            throw new IllegalArgumentException("Le mot de passe est obligatoire pour la création d'un poste");
+            throw new BusinessException(ErrorCode.PASSWORD_REQUIRED);
         }
         poste.setMotDePasse(passwordService.encode(poste.getMotDePasse()));
         if (poste.getMembre() != null && poste.getMembre().getId() != null) {
             Membre membre = membreRepository.findById(poste.getMembre().getId())
-                    .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + poste.getMembre().getId() + " non trouvé"));
+                    .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
             poste.setMembre(membre);
         }
         return posteRepository.save(poste);

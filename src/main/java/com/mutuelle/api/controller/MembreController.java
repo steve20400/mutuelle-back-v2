@@ -5,6 +5,8 @@ import com.mutuelle.api.dto.CreateMembreRequest;
 import com.mutuelle.api.dto.ModifierMotDePasseRequest;
 import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.entity.Membre;
+import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.service.MembreService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,44 +33,29 @@ public class MembreController {
     public ResponseEntity<Membre> getMembreById(@PathVariable String id) {
         return membreService.getMembreById(id)
                 .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<Membre> updateMembre(@PathVariable String id, @Valid @RequestBody Membre membre) {
-        try {
-            Membre updated = membreService.updateMembre(id, membre);
-            return ResponseEntity.ok(updated);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.notFound().build();
-        }
+        Membre updated = membreService.updateMembre(id, membre);
+        return ResponseEntity.ok(updated);
     }
 
     @PostMapping
     public ResponseEntity<?> enregistrerMembre(@Valid @RequestBody CreateMembreRequest request) {
-        try {
-            Membre created = membreService.enregistrerMembre(request);
-            return ResponseEntity.status(HttpStatus.CREATED).body(created);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(new com.mutuelle.api.dto.LoginResponse(false, e.getMessage(), null));
-        }
+        Membre created = membreService.enregistrerMembre(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PostMapping("/{id}/modifier-mot-de-passe")
     public ResponseEntity<?> modifierMotDePasse(@PathVariable String id, @Valid @RequestBody ModifierMotDePasseRequest request) {
-        try {
-            Membre updated = membreService.modifierMotDePasse(
-                    id, request.getNouveauMotDePasse(), request.getAncienMotDePasse());
-            return ResponseEntity.ok(LoginResponse.builder()
-                    .success(true)
-                    .message("Mot de passe modifié avec succès. Votre compte est maintenant vérifié.")
-                    .data(updated)
-                    .build());
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(LoginResponse.builder()
-                    .success(false)
-                    .message(e.getMessage())
-                    .build());
-        }
+        Membre updated = membreService.modifierMotDePasse(
+                id, request.getNouveauMotDePasse(), request.getAncienMotDePasse());
+        return ResponseEntity.ok(LoginResponse.builder()
+                .success(true)
+                .message("Mot de passe modifié avec succès. Votre compte est maintenant vérifié.")
+                .data(updated)
+                .build());
     }
 }

@@ -3,6 +3,9 @@ package com.mutuelle.api.service;
 import com.mutuelle.api.dto.EligibilityResponse;
 import com.mutuelle.api.dto.SoldeTotalResponse;
 import com.mutuelle.api.entity.*;
+import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.ErrorCode;
+import com.mutuelle.api.security.CurrentAccount;
 import com.mutuelle.api.repository.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,16 +45,12 @@ public class SortieService {
     @Autowired
     private ExerciceService exerciceService;
 
-    private String formatMontant(BigDecimal montant) {
-        if (montant == null) {
-            return "0 FCFA";
-        }
-        return montant.stripTrailingZeros().toPlainString() + " FCFA";
-    }
+    @Autowired
+    private CurrentAccount currentAccount;
 
     public SoldeTotalResponse obtenirSoldeTotal(String membreId) {
         Membre membre = membreRepository.findById(membreId)
-                .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + membreId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 
         BigDecimal epargne = membre.getEpargne() != null ? membre.getEpargne() : BigDecimal.ZERO;
         BigDecimal interet = membre.getInteret() != null ? membre.getInteret() : BigDecimal.ZERO;
@@ -66,7 +65,7 @@ public class SortieService {
 
     public EligibilityResponse verifierEligibiliteAide(String membreId) {
         Membre membre = membreRepository.findById(membreId)
-                .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + membreId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 
         boolean isInscriptionPayee = membre.getInscriptionPayee() != null && membre.getInscriptionPayee();
         boolean isSolidaritePayee = membre.getSolidaritePayee() != null && membre.getSolidaritePayee();
@@ -122,26 +121,22 @@ public class SortieService {
 
     @Transactional
     public Sortie demanderAide(String membreId, String typeAide) {
+        currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         EligibilityResponse eligibility = verifierEligibiliteAide(membreId);
         if (!eligibility.isEligible()) {
-            throw new IllegalStateException("Demande d'aide impossible. " + eligibility.getMessage());
+            throw new BusinessException(ErrorCode.AID_NOT_ELIGIBLE, "reason", eligibility.getMessage());
         }
 
         ParametresAide aideParam = parametresAideRepository.findByTypeAide(typeAide)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Le type d'aide sélectionné n'est pas disponible. Choisissez une autre option."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.AID_TYPE_NOT_FOUND));
 
         ParametresGeneraux parametres = parametresGenerauxService.getParametres();
         BigDecimal caisseSolidarite = parametres.getCaisseSolidarites() != null ? parametres.getCaisseSolidarites() : BigDecimal.ZERO;
 
         if (caisseSolidarite.compareTo(aideParam.getMontant()) < 0) {
-            throw new IllegalStateException(
-                    "Fonds insuffisants dans la caisse de solidarité pour accorder cette aide ("
-                            + formatMontant(aideParam.getMontant())
-                            + "). Disponible actuellement : "
-                            + formatMontant(caisseSolidarite)
-                            + ". Réessayez plus tard ou contactez le bureau.");
+            throw new BusinessException(ErrorCode.INSUFFICIENT_FUNDS,
+                    "required", aideParam.getMontant(), "available", caisseSolidarite);
         }
 
         Membre membre = membreRepository.findById(membreId).orElseThrow();
@@ -163,7 +158,7 @@ public class SortieService {
 
     public EligibilityResponse verifierEligibilitePret(String membreId) {
         Membre membre = membreRepository.findById(membreId)
-                .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + membreId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 
         ParametresGeneraux parametres = parametresGenerauxService.getParametres();
         Integer facteurEmprunt = parametres.getFacteurEmprunt();
@@ -221,10 +216,11 @@ public class SortieService {
 
     @Transactional
     public Sortie demanderPret(String membreId, BigDecimal montant) {
+        currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         EligibilityResponse eligibility = verifierEligibilitePret(membreId);
         if (!eligibility.isEligible()) {
-            throw new IllegalStateException("Emprunt impossible. " + eligibility.getMessage());
+            throw new BusinessException(ErrorCode.LOAN_NOT_ELIGIBLE, "reason", eligibility.getMessage());
         }
 
         Membre membre = membreRepository.findById(membreId).orElseThrow();
@@ -232,24 +228,17 @@ public class SortieService {
 
         BigDecimal maxPret = calculerMontantMaximumPret(membre, parametres.getFacteurEmprunt());
         if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Le montant de l'emprunt doit être supérieur à 0 FCFA.");
+            throw new BusinessException(ErrorCode.AMOUNT_TOO_LOW, "min", BigDecimal.ZERO);
         }
 
         if (montant.compareTo(maxPret) > 0) {
-            throw new IllegalStateException(
-                    "Montant trop élevé : votre capacité d'emprunt maximale est de "
-                            + formatMontant(maxPret)
-                            + " (épargne × facteur d'emprunt).");
+            throw new BusinessException(ErrorCode.AMOUNT_TOO_HIGH, "max", maxPret);
         }
 
         BigDecimal caisseEpargnes = parametres.getCaisseEpargnes() != null ? parametres.getCaisseEpargnes() : BigDecimal.ZERO;
         if (caisseEpargnes.compareTo(montant) < 0) {
-            throw new IllegalStateException(
-                    "Fonds insuffisants dans la caisse d'épargne pour accorder cet emprunt ("
-                            + formatMontant(montant)
-                            + "). Disponible actuellement : "
-                            + formatMontant(caisseEpargnes)
-                            + ". Réessayez plus tard ou contactez le bureau.");
+            throw new BusinessException(ErrorCode.INSUFFICIENT_FUNDS,
+                    "required", montant, "available", caisseEpargnes);
         }
 
         Sortie sortie = Sortie.builder()
@@ -269,21 +258,19 @@ public class SortieService {
 
     @Transactional
     public Sortie demanderRetrait(String membreId, BigDecimal montant) {
+        currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
-                .orElseThrow(() -> new IllegalArgumentException("Membre introuvable."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 
         BigDecimal epargneActuelle = membre.getEpargne() != null ? membre.getEpargne() : BigDecimal.ZERO;
 
         if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Le montant du retrait doit être supérieur à 0 FCFA.");
+            throw new BusinessException(ErrorCode.AMOUNT_TOO_LOW, "min", BigDecimal.ZERO);
         }
 
         if (montant.compareTo(epargneActuelle) > 0) {
-            throw new IllegalStateException(
-                    "Montant trop élevé : votre épargne disponible est de "
-                            + formatMontant(epargneActuelle)
-                            + ".");
+            throw new BusinessException(ErrorCode.INSUFFICIENT_SAVINGS, "available", epargneActuelle);
         }
 
         Sortie sortie = Sortie.builder()
@@ -305,10 +292,10 @@ public class SortieService {
     public Sortie accepterSg(String sortieId) {
         exerciceService.requireExerciceEnCours();
         Sortie sortie = sortieRepository.findById(sortieId)
-                .orElseThrow(() -> new IllegalArgumentException("Sortie avec l'id " + sortieId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.DISBURSEMENT_NOT_FOUND));
 
         if (sortie.getStatut() != StatutSortie.en_attente_secretaire_general) {
-            throw new IllegalStateException("Impossible d'accepter par le Secrétaire Général. Statut actuel invalide: " + sortie.getStatut());
+            throw new BusinessException(ErrorCode.INVALID_STATUS, "status", sortie.getStatut());
         }
 
         sortie.setStatut(StatutSortie.en_attente_tresorier);
@@ -322,10 +309,10 @@ public class SortieService {
     public Sortie refuserSg(String sortieId) {
         exerciceService.requireExerciceEnCours();
         Sortie sortie = sortieRepository.findById(sortieId)
-                .orElseThrow(() -> new IllegalArgumentException("Sortie avec l'id " + sortieId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.DISBURSEMENT_NOT_FOUND));
 
         if (sortie.getStatut() != StatutSortie.en_attente_secretaire_general) {
-            throw new IllegalStateException("Impossible de refuser par le Secrétaire Général. Statut actuel invalide: " + sortie.getStatut());
+            throw new BusinessException(ErrorCode.INVALID_STATUS, "status", sortie.getStatut());
         }
 
         sortie.setStatut(StatutSortie.refuse_par_sg_refuse_par_tr);
@@ -339,10 +326,10 @@ public class SortieService {
     public Sortie accepterTr(String sortieId) {
         exerciceService.requireExerciceEnCours();
         Sortie sortie = sortieRepository.findById(sortieId)
-                .orElseThrow(() -> new IllegalArgumentException("Sortie avec l'id " + sortieId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.DISBURSEMENT_NOT_FOUND));
 
         if (sortie.getStatut() != StatutSortie.en_attente_tresorier) {
-            throw new IllegalStateException("Impossible d'accepter par le Trésorier. Statut actuel invalide: " + sortie.getStatut());
+            throw new BusinessException(ErrorCode.INVALID_STATUS, "status", sortie.getStatut());
         }
 
         sortie.setStatut(StatutSortie.accepte_par_sg_accepte_par_tr);
@@ -362,10 +349,10 @@ public class SortieService {
     public Sortie refuserTr(String sortieId) {
         exerciceService.requireExerciceEnCours();
         Sortie sortie = sortieRepository.findById(sortieId)
-                .orElseThrow(() -> new IllegalArgumentException("Sortie avec l'id " + sortieId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.DISBURSEMENT_NOT_FOUND));
 
         if (sortie.getStatut() != StatutSortie.en_attente_tresorier) {
-            throw new IllegalStateException("Impossible de refuser par le Trésorier. Statut actuel invalide: " + sortie.getStatut());
+            throw new BusinessException(ErrorCode.INVALID_STATUS, "status", sortie.getStatut());
         }
 
         sortie.setStatut(StatutSortie.accepte_par_sg_refuse_par_tr);
@@ -457,16 +444,17 @@ public class SortieService {
     public Sortie confirmerMembre(String sortieId) {
         exerciceService.requireExerciceEnCours();
         Sortie sortie = sortieRepository.findById(sortieId)
-                .orElseThrow(() -> new IllegalArgumentException("Sortie avec l'id " + sortieId + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.DISBURSEMENT_NOT_FOUND));
+        // Seul le destinataire confirme avoir reçu son argent : sans ce contrôle, n'importe
+        // quel membre connecté pouvait confirmer la sortie d'un autre.
+        currentAccount.requireSelfOrBoard(sortie.getMembre() != null ? sortie.getMembre().getId() : null);
 
         if (sortie.getRaison() != null && "pret".equals(sortie.getRaison())) {
-            throw new IllegalStateException(
-                    "La confirmation du membre n'est plus requise pour un emprunt. "
-                            + "L'emprunt est finalisé dès la validation du trésorier.");
+            throw new BusinessException(ErrorCode.CONFIRMATION_NOT_REQUIRED);
         }
 
         if (sortie.getStatut() != StatutSortie.accepte_par_sg_accepte_par_tr) {
-            throw new IllegalStateException("Impossible de confirmer la réception. La sortie doit être acceptée par le SG et le Trésorier. Statut actuel: " + sortie.getStatut());
+            throw new BusinessException(ErrorCode.INVALID_STATUS, "status", sortie.getStatut());
         }
 
         sortie.setStatut(StatutSortie.recue_par_membre);

@@ -4,8 +4,9 @@ import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.DemandeInscriptionRequest;
 import com.mutuelle.api.dto.DemandeSolidariteRequest;
 import com.mutuelle.api.dto.DemandeEpargneRequest;
-import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.entity.RaisonVersement;
+import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.entity.Versement;
 import com.mutuelle.api.service.VersementService;
 import jakarta.validation.Valid;
@@ -26,53 +27,27 @@ public class VersementController {
 
     @PostMapping("/inscription")
     public ResponseEntity<?> demanderInscription(@Valid @RequestBody DemandeInscriptionRequest request) {
-        try {
-            Versement versement = versementService.demanderInscription(request.getMembreId(), request.getMontant());
-            return ResponseEntity.status(HttpStatus.CREATED).body(versement);
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(LoginResponse.builder()
-                    .success(false)
-                    .message(e.getMessage())
-                    .build());
-        }
+        Versement versement = versementService.demanderInscription(request.getMembreId(), request.getMontant());
+        return ResponseEntity.status(HttpStatus.CREATED).body(versement);
     }
 
     @PostMapping("/solidarite")
     public ResponseEntity<?> demanderSolidarite(@Valid @RequestBody DemandeSolidariteRequest request) {
-        try {
-            Versement versement = versementService.demanderSolidarite(request.getMembreId(), request.getMontant());
-            return ResponseEntity.status(HttpStatus.CREATED).body(versement);
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(LoginResponse.builder()
-                    .success(false)
-                    .message(e.getMessage())
-                    .build());
-        }
+        Versement versement = versementService.demanderSolidarite(request.getMembreId(), request.getMontant());
+        return ResponseEntity.status(HttpStatus.CREATED).body(versement);
     }
 
     @PostMapping("/epargne")
     public ResponseEntity<?> demanderEpargne(@Valid @RequestBody DemandeEpargneRequest request) {
-        try {
-            Versement versement = versementService.demanderEpargne(request.getMembreId(), request.getMontant());
-            return ResponseEntity.status(HttpStatus.CREATED).body(versement);
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(LoginResponse.builder()
-                    .success(false)
-                    .message(e.getMessage())
-                    .build());
-        }
+        Versement versement = versementService.demanderEpargne(request.getMembreId(), request.getMontant());
+        return ResponseEntity.status(HttpStatus.CREATED).body(versement);
     }
 
     @GetMapping
     public ResponseEntity<List<Versement>> obtenirTousVersements(
             @RequestParam(required = false) String raison) {
         if (raison != null && !raison.isBlank()) {
-            try {
-                return ResponseEntity.ok(
-                        versementService.obtenirVersementsParRaison(parseRaison(raison)));
-            } catch (IllegalArgumentException e) {
-                return ResponseEntity.badRequest().build();
-            }
+            return ResponseEntity.ok(versementService.obtenirVersementsParRaison(parseRaison(raison)));
         }
         return ResponseEntity.ok(versementService.obtenirTousVersements());
     }
@@ -82,12 +57,8 @@ public class VersementController {
             @PathVariable String membreId,
             @RequestParam(required = false) String raison) {
         if (raison != null && !raison.isBlank()) {
-            try {
-                return ResponseEntity.ok(
-                        versementService.obtenirVersementsDuMembreParRaison(membreId, parseRaison(raison)));
-            } catch (IllegalArgumentException e) {
-                return ResponseEntity.badRequest().build();
-            }
+            return ResponseEntity.ok(
+                    versementService.obtenirVersementsDuMembreParRaison(membreId, parseRaison(raison)));
         }
         return ResponseEntity.ok(versementService.obtenirVersementsDuMembre(membreId));
     }
@@ -99,31 +70,22 @@ public class VersementController {
 
     @PostMapping("/{id}/accepter")
     public ResponseEntity<?> accepterVersement(@PathVariable String id) {
-        try {
-            Versement versement = versementService.accepterVersement(id);
-            return ResponseEntity.ok(versement);
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(LoginResponse.builder()
-                    .success(false)
-                    .message(e.getMessage())
-                    .build());
-        }
+        Versement versement = versementService.accepterVersement(id);
+        return ResponseEntity.ok(versement);
     }
 
     @PostMapping("/{id}/refuser")
     public ResponseEntity<?> refuserVersement(@PathVariable String id) {
-        try {
-            Versement versement = versementService.refuserVersement(id);
-            return ResponseEntity.ok(versement);
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(LoginResponse.builder()
-                    .success(false)
-                    .message(e.getMessage())
-                    .build());
-        }
+        Versement versement = versementService.refuserVersement(id);
+        return ResponseEntity.ok(versement);
     }
 
+    /** Une raison inconnue est une demande mal formée, et non une erreur interne. */
     private static RaisonVersement parseRaison(String raison) {
-        return RaisonVersement.valueOf(raison.trim().toLowerCase());
+        try {
+            return RaisonVersement.valueOf(raison.trim().toLowerCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(ErrorCode.MALFORMED_REQUEST);
+        }
     }
 }

@@ -3,6 +3,8 @@ package com.mutuelle.api.service;
 import com.mutuelle.api.dto.CreateMembreRequest;
 import com.mutuelle.api.dto.ReplenishmentShares;
 import com.mutuelle.api.entity.Membre;
+import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.repository.MembreRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,7 +50,7 @@ public class MembreService {
 
     public Membre updateMembre(String id, Membre updated) {
         Membre existing = membreRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + id + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
         
         existing.setNom(updated.getNom());
         existing.setPrenom(updated.getPrenom());
@@ -65,7 +67,7 @@ public class MembreService {
 
     public Membre createMembre(Membre membre) {
         if (membre.getMotDePasse() == null || membre.getMotDePasse().trim().isEmpty()) {
-            throw new IllegalArgumentException("Le mot de passe est obligatoire pour la création d'un membre");
+            throw new BusinessException(ErrorCode.PASSWORD_REQUIRED);
         }
         membre.setMotDePasse(passwordService.encode(membre.getMotDePasse()));
 
@@ -87,7 +89,7 @@ public class MembreService {
 
     public Membre enregistrerMembre(CreateMembreRequest request) {
         if (membreRepository.findByCouriel(request.getCouriel()).isPresent()) {
-            throw new IllegalArgumentException("Un membre avec l'adresse courriel " + request.getCouriel() + " existe déjà");
+            throw new BusinessException(ErrorCode.EMAIL_ALREADY_USED, "email", request.getCouriel());
         }
 
         boolean isInscriptionPayee = request.getInscriptionPayee() != null ? request.getInscriptionPayee() : false;
@@ -133,17 +135,17 @@ public class MembreService {
 
     public Membre modifierMotDePasse(String id, String nouveauMotDePasse, String ancienMotDePasse) {
         Membre existing = membreRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + id + " n'existe pas"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 
         if (nouveauMotDePasse == null || nouveauMotDePasse.trim().isEmpty()) {
-            throw new IllegalArgumentException("Le nouveau mot de passe ne peut pas être vide");
+            throw new BusinessException(ErrorCode.PASSWORD_EMPTY);
         }
 
         // Compte déjà activé : l'ancien mot de passe est obligatoire
         if (Boolean.TRUE.equals(existing.getCompteVerifie())) {
             if (ancienMotDePasse == null || ancienMotDePasse.isBlank()
                     || !passwordService.matches(ancienMotDePasse, existing.getMotDePasse())) {
-                throw new IllegalArgumentException("L'ancien mot de passe est incorrect");
+                throw new BusinessException(ErrorCode.WRONG_CURRENT_PASSWORD);
             }
         }
 

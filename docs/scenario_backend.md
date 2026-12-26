@@ -2,6 +2,11 @@
 
 Ce document regroupe les descriptions détaillées des scénarios majeurs du système.
 
+> **Les exemples de réponse en erreur de ce document datent d'avant la tâche T0.**
+> Les parcours (étapes, règles, statuts) restent exacts, mais une erreur n'est plus
+> renvoyée sous la forme `{"success": false, "message": …}` : elle sort désormais en
+> `ProblemDetail` avec un champ `code`. Voir **[ERREURS-API.md](ERREURS-API.md)**.
+
 ## Table des Matières
 1. [Scénario de Création et d'Activation d'un Membre](#scénario-de-création-et-dactivation-dun-membre)
    * [Étape 1 : Enregistrement par le Secrétaire Général](#étape-1--enregistrement-par-le-secrétaire-général)

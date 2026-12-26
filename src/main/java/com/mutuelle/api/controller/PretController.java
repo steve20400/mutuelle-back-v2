@@ -31,30 +31,16 @@ public class PretController {
 
     @PostMapping("/verifier-echeances")
     public ResponseEntity<?> verifierEcheances() {
-        try {
-            var result = remboursementService.verifierEcheancesEtNotifierDetail();
-            return ResponseEntity.ok(result);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(LoginResponse.builder()
-                    .success(false)
-                    .message(e.getMessage())
-                    .build());
-        }
+        var result = remboursementService.verifierEcheancesEtNotifierDetail();
+        return ResponseEntity.ok(result);
     }
 
     @PostMapping("/{id}/appliquer-penalite")
     public ResponseEntity<?> appliquerPenalite(@PathVariable String id) {
-        try {
-            remboursementService.appliquerPenalite(id);
-            return ResponseEntity.ok(LoginResponse.builder()
-                    .success(true)
-                    .message("Pénalité appliquée avec succès.")
-                    .build());
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(LoginResponse.builder()
-                    .success(false)
-                    .message(e.getMessage())
-                    .build());
-        }
+        remboursementService.appliquerPenalite(id);
+        return ResponseEntity.ok(LoginResponse.builder()
+                .success(true)
+                .message("Pénalité appliquée avec succès.")
+                .build());
     }
 }

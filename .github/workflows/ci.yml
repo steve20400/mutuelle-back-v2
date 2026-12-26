@@ -217,6 +217,66 @@ jobs:
           check "jeton de renouvellement utilise comme acces" 401 "$(http_status -H "Authorization: Bearer $member_refresh" $API/api/membres/$member_id)"
           check "renouvellement des jetons" 200 "$(http_status -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$member_refresh\"}" $API/api/auth/refresh)"
           check "jeton falsifie" 401 "$(http_status -H "Authorization: Bearer ${member_token}x" $API/api/membres/$member_id)"
+
+          # --- Controle de propriete : l'identifiant du membre voyage dans le CORPS ---
+          # Le controle par role laisse passer ces routes pour tout membre connecte :
+          # seul requireSelfOrBoard empeche d'agir pour le compte d'un autre.
+          epargne_soi=$(curl -s -w '\n%{http_code}' -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d "{\"membreId\":\"$member_id\",\"montant\":1000}" $API/api/versements/epargne)
+          check "le membre verse sur son propre compte" 201 "$(echo "$epargne_soi" | tail -1)"
+          pending_id=$(echo "$epargne_soi" | sed '$d' | jq -r '.id // empty')
+          autrui=$(curl -s -w '\n%{http_code}' -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d "{\"membreId\":\"$other_id\",\"montant\":1000}" $API/api/versements/epargne)
+          check "le membre verse pour un AUTRE membre" 403 "$(echo "$autrui" | tail -1)"
+          check "code de l'erreur de propriete" FORBIDDEN_NOT_OWNER "$(echo "$autrui" | sed '$d' | jq -r '.code // empty')"
+          retrait_autrui=$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d "{\"membreId\":\"$other_id\",\"montant\":500}" $API/api/sorties/demande-retrait)
+          check "le membre demande un retrait pour un AUTRE" 403 "$retrait_autrui"
+
+          # --- Forme unique des erreurs (ProblemDetail, RFC 9457) ---
+          malforme=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d "{\"membreId\":\"$member_id\",\"montant\":\"2000*5\"}" $API/api/versements/epargne)
+          check "montant non numerique : code renvoye" MALFORMED_REQUEST "$(echo "$malforme" | jq -r '.code // empty')"
+          check "montant non numerique : message present" true "$(echo "$malforme" | jq -r '(.message | length) > 0')"
+          sans_jeton=$(curl -s $API/api/membres)
+          check "401 sans jeton : code renvoye" UNAUTHENTICATED "$(echo "$sans_jeton" | jq -r '.code // empty')"
+          role_insuffisant=$(curl -s -H "Authorization: Bearer $member_token" $API/api/membres)
+          check "403 de role : code renvoye" FORBIDDEN_ROLE "$(echo "$role_insuffisant" | jq -r '.code // empty')"
+          inconnu=$(curl -s -H "Authorization: Bearer $sg_token" $API/api/membres/inexistant-0000)
+          check "membre inconnu : 404 et code" MEMBER_NOT_FOUND "$(echo "$inconnu" | jq -r '.code // empty')"
+
+          # --- Verrou optimiste : 20 validations simultanees du meme versement ---
+          tr_token=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"tresorier@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration | jq -r '.token // empty')
+          check "jeton du tresorier" true "$([ -n "$tr_token" ] && echo true || echo false)"
+          if [ -n "$pending_id" ] && [ -n "$tr_token" ]; then
+            # --max-time borne chaque requete : sans lui, une requete sans reponse
+            # bloquerait le job entier jusqu'a sa limite de 30 minutes.
+            # N'attendre QUE les requetes : l'application tourne elle aussi en tache de
+            # fond dans ce script, et un « wait » sans argument l'attendrait indefiniment.
+            rm -f concurrence.txt
+            pids=""
+            for i in $(seq 1 20); do
+              ( echo "$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -X POST \
+                  -H "Authorization: Bearer $tr_token" $API/api/versements/$pending_id/accepter)" >> concurrence.txt ) &
+              pids="$pids $!"
+            done
+            for pid in $pids; do wait "$pid" || true; done
+            acceptes=$(grep -c '^200$' concurrence.txt || true)
+            conflits=$(grep -c '^409$' concurrence.txt || true)
+            repondues=$(grep -cv '^000$' concurrence.txt || true)
+            echo "Codes obtenus sur 20 validations simultanees :"
+            sort concurrence.txt | uniq -c | sed 's/^/  /'
+            { echo; echo "Codes obtenus sur 20 validations simultanees du meme versement :"; echo;
+              echo '```'; sort concurrence.txt | uniq -c; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            check "20 validations simultanees : toutes repondues" 20 "$repondues"
+            check "20 validations simultanees : une seule acceptee" 1 "$acceptes"
+            check "20 validations simultanees : les 19 autres en conflit" 19 "$conflits"
+          else
+            echo "::error::impossible de tester la concurrence (versement ou jeton manquant)"
+            failures=$((failures + 1))
+          fi
+
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }
 

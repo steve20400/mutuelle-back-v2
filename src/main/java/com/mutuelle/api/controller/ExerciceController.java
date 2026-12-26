@@ -32,31 +32,19 @@ public class ExerciceController {
 
     @PostMapping("/ouvrir")
     public ResponseEntity<?> ouvrirExercice() {
-        try {
-            ExerciceCreationResponse response = exerciceService.ouvrirExercice(false);
-            return ResponseEntity.ok(response);
-        } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        ExerciceCreationResponse response = exerciceService.ouvrirExercice(false);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/ouvrir-force")
     public ResponseEntity<?> ouvrirExerciceForce() {
-        try {
-            ExerciceCreationResponse response = exerciceService.ouvrirExercice(true);
-            return ResponseEntity.ok(response);
-        } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        ExerciceCreationResponse response = exerciceService.ouvrirExercice(true);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/cloturer")
     public ResponseEntity<?> cloturerExercice() {
-        try {
-            Exercice active = exerciceService.cloturerExercice();
-            return ResponseEntity.ok(active);
-        } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        Exercice active = exerciceService.cloturerExercice();
+        return ResponseEntity.ok(active);
     }
 }

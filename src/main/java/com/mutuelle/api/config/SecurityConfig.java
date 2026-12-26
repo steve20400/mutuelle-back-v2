@@ -18,6 +18,8 @@ import org.springframework.security.oauth2.server.resource.web.DefaultBearerToke
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
+import com.mutuelle.api.error.SecurityErrorWriter;
+
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -33,7 +35,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProperties properties,
-                                                   JwtDecoder jwtDecoder) throws Exception {
+                                                   JwtDecoder jwtDecoder,
+                                                   SecurityErrorWriter errorWriter) throws Exception {
         http
             .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf.disable());
@@ -86,7 +89,14 @@ public class SecurityConfig {
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth2 -> oauth2
                 .bearerTokenResolver(tokenResolver())
-                .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(rolesConverter())));
+                .authenticationEntryPoint(errorWriter)
+                .accessDeniedHandler(errorWriter)
+                .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(rolesConverter())))
+            // Les refus émis hors du serveur de ressources (route protégée sans aucun jeton)
+            // passent par les mêmes écrivains : une seule forme d'erreur pour le client.
+            .exceptionHandling(exceptions -> exceptions
+                .authenticationEntryPoint(errorWriter)
+                .accessDeniedHandler(errorWriter));
         return http.build();
     }
 

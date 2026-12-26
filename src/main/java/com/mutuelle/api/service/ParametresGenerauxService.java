@@ -1,6 +1,8 @@
 package com.mutuelle.api.service;
 
 import com.mutuelle.api.entity.ParametresGeneraux;
+import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.repository.ParametresGenerauxRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -13,7 +15,7 @@ public class ParametresGenerauxService {
 
     public ParametresGeneraux getParametres() {
         return repository.findBySingletonGuard((byte) 1)
-                .orElseThrow(() -> new IllegalStateException("Les paramètres généraux n'ont pas été initialisés en base de données"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.SETTINGS_NOT_INITIALIZED));
     }
 
     public ParametresGeneraux updateParametres(ParametresGeneraux updated) {
