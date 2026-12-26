@@ -50,7 +50,12 @@ public class SecurityErrorWriter implements AuthenticationEntryPoint, AccessDeni
         write(request, response, ErrorCode.FORBIDDEN_ROLE);
     }
 
-    private void write(HttpServletRequest request, HttpServletResponse response, ErrorCode code)
+    /**
+     * Écrit n'importe quel refus de la chaîne dans cette forme. Public pour que les
+     * filtres ajoutés plus tard — celui du code secret, par exemple — répondent comme
+     * le reste plutôt que de réinventer un corps de réponse.
+     */
+    public void write(HttpServletRequest request, HttpServletResponse response, ErrorCode code)
             throws IOException {
         String message = escape(messages.error(code, Map.of()));
         String body = "{\"type\":\"about:blank\""

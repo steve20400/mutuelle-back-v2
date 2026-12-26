@@ -89,6 +89,11 @@ public enum ErrorCode {
     PIN_INVALID(HttpStatus.BAD_REQUEST),
     /** Cinq essais ratés : le compte refuse le code pendant quinze minutes (tâche T4). */
     PIN_LOCKED(HttpStatus.LOCKED),
+    /**
+     * Opération d'argent lancée sans avoir saisi le code secret, ou avec une preuve
+     * expirée (tâche T5). Le client redemande le code et renvoie la demande.
+     */
+    PIN_REQUIRED(HttpStatus.UNAUTHORIZED),
     /** Un code secret existe déjà : il se change, il ne se recrée pas. */
     PIN_ALREADY_SET(HttpStatus.CONFLICT),
     /** Aucun code secret n'a encore été choisi pour ce compte. */

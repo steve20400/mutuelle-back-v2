@@ -56,7 +56,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-47 codes.
+48 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
@@ -91,6 +91,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `PASSWORD_EMPTY` | 400 | Le nouveau mot de passe ne peut pas être vide. |
 | `PIN_INVALID` | 400 | Code secret incorrect. Il vous reste {remaining} essai(s) avant le blocage du compte. |
 | `PIN_LOCKED` | 423 | Trop d'essais. Le code secret sera de nouveau accepté dans {minutes} minutes. |
+| `PIN_REQUIRED` | 401 | Saisissez votre code secret pour confirmer cette opération. |
 | `PIN_ALREADY_SET` | 409 | Un code secret existe déjà pour ce compte. Utilisez « Changer le code secret ». |
 | `PIN_NOT_SET` | 409 | Aucun code secret n'a encore été choisi pour ce compte. |
 | `ACCOUNT_LOCKED` | 423 | Compte verrouillé. Réessayez dans {minutes} minutes. |
