@@ -2,6 +2,7 @@ package com.mutuelle.api.controller;
 
 import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.CreateMembreRequest;
+import com.mutuelle.api.dto.ChangerLangueRequest;
 import com.mutuelle.api.dto.ModifierMotDePasseRequest;
 import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.entity.Membre;
@@ -50,6 +51,13 @@ public class MembreController {
     public ResponseEntity<?> enregistrerMembre(@Valid @RequestBody CreateMembreRequest request) {
         Membre created = membreService.enregistrerMembre(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    /** Langue dans laquelle écrire au membre hors demande : courriels, notifications (T2). */
+    @PostMapping("/{id}/langue")
+    public ResponseEntity<Membre> changerLangue(@PathVariable String id,
+                                               @Valid @RequestBody ChangerLangueRequest request) {
+        return ResponseEntity.ok(membreService.changerLangue(id, request.getLangue()));
     }
 
     @PostMapping("/{id}/modifier-mot-de-passe")

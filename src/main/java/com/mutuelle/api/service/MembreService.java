@@ -6,6 +6,7 @@ import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.repository.MembreRepository;
+import com.mutuelle.api.security.CurrentAccount;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,9 @@ public class MembreService {
 
     @Autowired
     private ExerciceService exerciceService;
+
+    @Autowired
+    private CurrentAccount currentAccount;
 
     public List<Membre> getAllMembres() {
         return membreRepository.findAll();
@@ -127,6 +131,18 @@ public class MembreService {
         log.info("[SG - Enregistrement Membre] Identifiants générés pour {} : mot de passe = {}", request.getCouriel(), clearPassword);
 
         return saved;
+    }
+
+    /**
+     * Enregistre la langue dans laquelle écrire à ce membre hors demande (tâche T2).
+     * Un membre ne choisit que pour lui-même ; le bureau peut le faire pour un membre.
+     */
+    public Membre changerLangue(String id, String langue) {
+        currentAccount.requireSelfOrBoard(id);
+        Membre existing = membreRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        existing.setLanguePreferee(langue);
+        return membreRepository.save(existing);
     }
 
     public Membre modifierMotDePasse(String id, String nouveauMotDePasse) {

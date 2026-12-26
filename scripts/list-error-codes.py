@@ -17,6 +17,7 @@ import unicodedata
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENUM = ROOT / "src/main/java/com/mutuelle/api/error/ErrorCode.java"
 MESSAGES = ROOT / "src/main/resources/i18n/messages.properties"
+MESSAGES_EN = ROOT / "src/main/resources/i18n/messages_en.properties"
 DOC = ROOT / "docs/ERREURS-API.md"
 
 HTTP = {
@@ -27,9 +28,10 @@ HTTP = {
 # Mots que l'utilisateur n'a pas à lire : ils décrivent comment le logiciel est fait,
 # pas ce qui vient de lui arriver (règle 2 de la tâche T1). Comparés sans accents.
 FORBIDDEN_WORDS = [
-    "serveur", "api", "http", "https", "backend", "back-end", "frontend", "requete",
-    "jeton", "token", "base de donnees", "sql", "json", "exception", "null",
-    "hebergement", "hebergeur", "endpoint", "timeout", "cache", "log",
+    "serveur", "server", "api", "http", "https", "backend", "back-end", "frontend",
+    "requete", "request body", "jeton", "token", "base de donnees", "database", "sql",
+    "json", "exception", "null", "hebergement", "hebergeur", "hosting", "endpoint",
+    "timeout", "cache", "log", "error code", "code d'erreur",
 ]
 
 
@@ -59,16 +61,43 @@ def read_codes():
     return re.findall(r"^    ([A-Z_]+)\(HttpStatus\.([A-Z_]+)\)", source, re.M)
 
 
-def read_messages():
+def read_messages(path=None):
     """Toutes les cles du catalogue, prefixe compris."""
     texts = {}
-    for line in MESSAGES.read_text(encoding="utf-8").splitlines():
+    for line in (path or MESSAGES).read_text(encoding="utf-8").splitlines():
         if "=" in line and not line.lstrip().startswith("#"):
             key, value = line.split("=", 1)
             key = key.strip()
             if key:
                 texts[key] = value
     return texts
+
+
+def check_translations(french, english):
+    """Les deux langues doivent dire la meme chose, et la dire differemment (tache T2)."""
+    problems = []
+
+    for key in french:
+        if key not in english:
+            problems.append(f"  {key} : absente de messages_en.properties")
+    for key in english:
+        if key not in french:
+            problems.append(f"  {key} : absente de messages.properties")
+
+    for key, text in french.items():
+        if key in english and english[key].strip() == text.strip():
+            # Identique dans les deux langues : la ligne n'a sans doute jamais ete traduite.
+            problems.append(f"  {key} : identique en francais et en anglais -> {text}")
+
+    # Les reperes {nom} doivent etre les memes, sinon une valeur disparait dans une langue.
+    for key, text in french.items():
+        if key not in english:
+            continue
+        if sorted(re.findall(r"\{(\w+)\}", text)) != sorted(re.findall(r"\{(\w+)\}", english[key])):
+            problems.append(f"  {key} : les reperes ne correspondent pas entre les deux langues")
+
+    if problems:
+        sys.exit("Traductions incompletes (tache T2) :\n" + "\n".join(problems))
 
 
 def build():
@@ -83,9 +112,13 @@ def build():
     if unused:
         sys.exit("Textes sans code correspondant dans ErrorCode.java : " + ", ".join(unused))
 
-    # Le vocabulaire est verifie sur TOUT le catalogue : les confirmations et les
-    # explications d'eligibilite sont lues par des membres, elles aussi.
+    # Le vocabulaire est verifie sur TOUT le catalogue, dans les deux langues : les
+    # confirmations et les explications d'eligibilite sont lues par des membres, elles aussi.
     check_vocabulary(catalogue)
+    if MESSAGES_EN.exists():
+        english = read_messages(MESSAGES_EN)
+        check_vocabulary(english)
+        check_translations(catalogue, english)
     texts = errors
 
     rows = "\n".join(f"| `{name}` | {HTTP[status]} | {texts[name]} |" for name, status in codes)

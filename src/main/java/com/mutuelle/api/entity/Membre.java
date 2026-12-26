@@ -98,6 +98,15 @@ public class Membre {
     @Builder.Default
     private BigDecimal dette = BigDecimal.ZERO;
 
+    /**
+     * Langue dans laquelle écrire à ce membre quand aucune demande n'est en cours
+     * (courriel de rappel, notification) : « fr » ou « en » (tâche T2). Pour une réponse
+     * à une demande, c'est l'en-tête Accept-Language qui décide, pas cette colonne.
+     */
+    @Column(name = "langue_preferee", nullable = false, length = 2)
+    @Builder.Default
+    private String languePreferee = "fr";
+
     @Column(name = "etat", nullable = false, length = 50)
     @Builder.Default
     private String etat = "a jour";

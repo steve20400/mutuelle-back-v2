@@ -254,6 +254,21 @@ jobs:
           attendu=$(grep '^error.MEMBER_NOT_FOUND=' src/main/resources/i18n/messages.properties | cut -d= -f2-)
           check "texte pris dans le fichier de messages" "$attendu" "$(echo "$inconnu" | jq -r '.message // empty')"
 
+          # --- Tache T2 : la langue de la reponse suit l'en-tete Accept-Language ---
+          attendu_en=$(grep '^error.MEMBER_NOT_FOUND=' src/main/resources/i18n/messages_en.properties | cut -d= -f2-)
+          en=$(curl -s -H "Authorization: Bearer $sg_token" -H 'Accept-Language: en' $API/api/membres/inexistant-0000)
+          check "reponse en anglais sur Accept-Language: en" "$attendu_en" "$(echo "$en" | jq -r '.message // empty')"
+          check "le code ne change pas avec la langue" MEMBER_NOT_FOUND "$(echo "$en" | jq -r '.code // empty')"
+          # Une langue sans traduction retombe sur le francais, et non sur un melange.
+          autre=$(curl -s -H "Authorization: Bearer $sg_token" -H 'Accept-Language: de' $API/api/membres/inexistant-0000)
+          check "langue inconnue : reponse en francais" "$attendu" "$(echo "$autre" | jq -r '.message // empty')"
+          # Langue preferee du compte, retenue pour les courriels et notifications a venir.
+          check "langue preferee par defaut" fr "$(curl -s -H "Authorization: Bearer $member_token" $API/api/membres/$member_id | jq -r '.languePreferee // empty')"
+          check "le membre choisit sa langue" 200 "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d '{"langue":"en"}' $API/api/membres/$member_id/langue)"
+          check "langue preferee enregistree" en "$(curl -s -H "Authorization: Bearer $member_token" $API/api/membres/$member_id | jq -r '.languePreferee // empty')"
+          check "langue non prise en charge refusee" 400 "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d '{"langue":"de"}' $API/api/membres/$member_id/langue)"
+          check "le membre ne change pas la langue d'un AUTRE" 403 "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d '{"langue":"en"}' $API/api/membres/$other_id/langue)"
+
           # --- Verrou optimiste : 20 validations simultanees du meme versement ---
           tr_token=$(curl -s -H 'Content-Type: application/json' \
             -d '{"login":"tresorier@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration | jq -r '.token // empty')
