@@ -234,6 +234,10 @@ public class SortieService {
         if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException(ErrorCode.AMOUNT_TOO_LOW, "min", BigDecimal.ZERO);
         }
+        // Bornes reglees par la mutuelle, avant la limite personnelle (epargne x facteur).
+        AmountLimits.requireWholeFrancs(montant);
+        AmountLimits.requireAtLeast(montant, parametres.getMontantMinEmprunt());
+        AmountLimits.requireAtMost(montant, parametres.getMontantMaxEmprunt());
 
         if (montant.compareTo(maxPret) > 0) {
             throw new BusinessException(ErrorCode.AMOUNT_TOO_HIGH, "max", maxPret);
@@ -272,6 +276,11 @@ public class SortieService {
         if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException(ErrorCode.AMOUNT_TOO_LOW, "min", BigDecimal.ZERO);
         }
+        // Bornes reglees par la mutuelle, avant la limite de l'epargne disponible.
+        ParametresGeneraux limites = parametresGenerauxService.getParametres();
+        AmountLimits.requireWholeFrancs(montant);
+        AmountLimits.requireAtLeast(montant, limites.getMontantMinRetrait());
+        AmountLimits.requireAtMost(montant, limites.getMontantMaxRetrait());
 
         if (montant.compareTo(epargneActuelle) > 0) {
             throw new BusinessException(ErrorCode.INSUFFICIENT_SAVINGS, "available", epargneActuelle);

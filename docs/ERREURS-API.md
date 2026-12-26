@@ -56,7 +56,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-48 codes.
+49 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
@@ -64,7 +64,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `UNAUTHENTICATED` | 401 | Votre connexion a expiré. Connectez-vous à nouveau. |
 | `INVALID_CREDENTIALS` | 401 | Identifiant ou mot de passe incorrect. |
 | `FORBIDDEN_ROLE` | 403 | Votre rôle ne permet pas cette opération. |
-| `AMOUNT_TOO_LOW` | 400 | Le montant doit être supérieur à {min} FCFA. |
+| `AMOUNT_TOO_LOW` | 400 | Le montant doit être d'au moins {min} FCFA. |
 | `AMOUNT_TOO_HIGH` | 400 | Le montant ne peut pas dépasser {max} FCFA. |
 | `AMOUNT_MISMATCH` | 400 | Le montant attendu est exactement {expected} FCFA. |
 | `INSUFFICIENT_SAVINGS` | 400 | Votre épargne disponible est de {available} FCFA. |
@@ -106,6 +106,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `ROUTE_NOT_FOUND` | 404 | Cette page n'existe pas. |
 | `VALIDATION_FAILED` | 400 | Certains champs sont incorrects. Corrigez-les puis recommencez. |
 | `MALFORMED_REQUEST` | 400 | Cette demande n'a pas pu être lue. Vérifiez les informations saisies, en particulier les montants. |
+| `AMOUNT_INVALID_FORMAT` | 400 | Saisissez uniquement le montant, en chiffres : ni calcul, ni lettres, ni centimes. |
 | `BUSINESS_RULE_VIOLATED` | 400 | Cette opération n'est pas possible en l'état. |
 | `INTERNAL_ERROR` | 500 | Une difficulté est survenue de notre côté. Réessayez dans un instant. |
 

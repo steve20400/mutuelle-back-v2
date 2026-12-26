@@ -2,6 +2,7 @@ package com.mutuelle.api.entity;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -108,6 +109,73 @@ public class ParametresGeneraux {
     @Column(name = "caisse_epargnes", nullable = false, precision = 15, scale = 2)
     @Builder.Default
     private BigDecimal caisseEpargnes = BigDecimal.ZERO;
+
+
+    // --- Bornes des montants, réglées par le secrétaire général (tâche T6) ------
+
+    /** Montant minimum d'un versement d'épargne. */
+    @NotNull(message = "La borne « montant_min_epargne » est obligatoire")
+    @DecimalMin(value = "0.0", inclusive = true, message = "Une borne de montant ne peut pas être négative")
+    @Digits(integer = 13, fraction = 2, message = "Borne de montant hors limites")
+    @Column(name = "montant_min_epargne", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal montantMinEpargne = new BigDecimal("500");
+
+    /** Montant maximum d'un versement d'épargne. */
+    @NotNull(message = "La borne « montant_max_epargne » est obligatoire")
+    @DecimalMin(value = "0.0", inclusive = true, message = "Une borne de montant ne peut pas être négative")
+    @Digits(integer = 13, fraction = 2, message = "Borne de montant hors limites")
+    @Column(name = "montant_max_epargne", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal montantMaxEpargne = new BigDecimal("5000000");
+
+    /** Montant minimum d'un emprunt. */
+    @NotNull(message = "La borne « montant_min_emprunt » est obligatoire")
+    @DecimalMin(value = "0.0", inclusive = true, message = "Une borne de montant ne peut pas être négative")
+    @Digits(integer = 13, fraction = 2, message = "Borne de montant hors limites")
+    @Column(name = "montant_min_emprunt", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal montantMinEmprunt = new BigDecimal("500");
+
+    /** Montant maximum d'un emprunt, avant la limite personnelle (épargne × facteur). */
+    @NotNull(message = "La borne « montant_max_emprunt » est obligatoire")
+    @DecimalMin(value = "0.0", inclusive = true, message = "Une borne de montant ne peut pas être négative")
+    @Digits(integer = 13, fraction = 2, message = "Borne de montant hors limites")
+    @Column(name = "montant_max_emprunt", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal montantMaxEmprunt = new BigDecimal("5000000");
+
+    /** Montant minimum d'un retrait. */
+    @NotNull(message = "La borne « montant_min_retrait » est obligatoire")
+    @DecimalMin(value = "0.0", inclusive = true, message = "Une borne de montant ne peut pas être négative")
+    @Digits(integer = 13, fraction = 2, message = "Borne de montant hors limites")
+    @Column(name = "montant_min_retrait", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal montantMinRetrait = new BigDecimal("500");
+
+    /** Montant maximum d'un retrait, avant la limite de l'épargne disponible. */
+    @NotNull(message = "La borne « montant_max_retrait » est obligatoire")
+    @DecimalMin(value = "0.0", inclusive = true, message = "Une borne de montant ne peut pas être négative")
+    @Digits(integer = 13, fraction = 2, message = "Borne de montant hors limites")
+    @Column(name = "montant_max_retrait", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal montantMaxRetrait = new BigDecimal("5000000");
+
+    /** Montant minimum d'un remboursement ; le maximum est le reste dû. */
+    @NotNull(message = "La borne « montant_min_remboursement » est obligatoire")
+    @DecimalMin(value = "0.0", inclusive = true, message = "Une borne de montant ne peut pas être négative")
+    @Digits(integer = 13, fraction = 2, message = "Borne de montant hors limites")
+    @Column(name = "montant_min_remboursement", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal montantMinRemboursement = new BigDecimal("500");
+
+    /** Montant minimum d'un versement de solidarité ; le maximum est la dette. */
+    @NotNull(message = "La borne « montant_min_solidarite » est obligatoire")
+    @DecimalMin(value = "0.0", inclusive = true, message = "Une borne de montant ne peut pas être négative")
+    @Digits(integer = 13, fraction = 2, message = "Borne de montant hors limites")
+    @Column(name = "montant_min_solidarite", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal montantMinSolidarite = new BigDecimal("500");
 
     @Column(name = "singleton_guard", nullable = false, unique = true)
     @Builder.Default

@@ -85,6 +85,9 @@ public class RemboursementService {
         if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException(ErrorCode.AMOUNT_TOO_LOW, "min", BigDecimal.ZERO);
         }
+        // Le maximum est le reste a rembourser, verifie plus bas : seul le minimum est regle.
+        AmountLimits.requireWholeFrancs(montant);
+        AmountLimits.requireAtLeast(montant, parametresGenerauxService.getParametres().getMontantMinRemboursement());
 
         Membre membre = pret.getMembre();
         // Un remboursement se déclare pour son propre emprunt : l'identifiant voyage dans le
