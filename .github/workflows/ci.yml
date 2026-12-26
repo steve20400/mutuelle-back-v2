@@ -46,6 +46,12 @@ jobs:
       - name: Recuperer le code
         uses: actions/checkout@v5
 
+      - name: Textes des erreurs (tache T1)
+        run: |
+          # Verifie d'un coup : chaque code a son texte, aucun texte n'est orphelin,
+          # aucun mot technique n'est montre a un membre, et docs/ERREURS-API.md est a jour.
+          python3 scripts/list-error-codes.py --check
+
       - name: Installer le JDK 21
         uses: actions/setup-java@v5
         with:
@@ -244,6 +250,9 @@ jobs:
           check "403 de role : code renvoye" FORBIDDEN_ROLE "$(echo "$role_insuffisant" | jq -r '.code // empty')"
           inconnu=$(curl -s -H "Authorization: Bearer $sg_token" $API/api/membres/inexistant-0000)
           check "membre inconnu : 404 et code" MEMBER_NOT_FOUND "$(echo "$inconnu" | jq -r '.code // empty')"
+          # Tache T1 : le texte vient bien du fichier de messages, et non du code Java.
+          attendu=$(grep '^error.MEMBER_NOT_FOUND=' src/main/resources/i18n/messages.properties | cut -d= -f2-)
+          check "texte pris dans le fichier de messages" "$attendu" "$(echo "$inconnu" | jq -r '.message // empty')"
 
           # --- Verrou optimiste : 20 validations simultanees du meme versement ---
           tr_token=$(curl -s -H 'Content-Type: application/json' \

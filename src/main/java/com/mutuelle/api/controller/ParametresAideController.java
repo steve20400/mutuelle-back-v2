@@ -2,6 +2,7 @@ package com.mutuelle.api.controller;
 
 import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.Messages;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.dto.LoginResponse;
 import com.mutuelle.api.entity.ParametresAide;
@@ -22,6 +23,9 @@ public class ParametresAideController {
 
     @Autowired
     private ParametresAideRepository repository;
+
+    @Autowired
+    private Messages messages;
 
     @GetMapping
     public ResponseEntity<List<ParametresAide>> list() {
@@ -67,7 +71,7 @@ public class ParametresAideController {
         repository.deleteById(id);
         return ResponseEntity.ok(LoginResponse.builder()
                 .success(true)
-                .message("Type d'aide supprimé")
+                .message(messages.text("success.aidTypeDeleted"))
                 .build());
     }
 }

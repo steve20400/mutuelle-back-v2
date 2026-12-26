@@ -7,6 +7,7 @@ import com.mutuelle.api.dto.RefreshTokenRequest;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
+import com.mutuelle.api.error.Messages;
 import com.mutuelle.api.entity.Poste;
 import com.mutuelle.api.service.JwtService;
 import com.mutuelle.api.service.MembreService;
@@ -17,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -33,6 +35,9 @@ public class AuthController {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private Messages messages;
+
     @PostMapping("/login-membre")
     public ResponseEntity<LoginResponse> loginMembre(@Valid @RequestBody LoginRequest request) {
         Optional<Membre> membreOpt = membreService.loginMembre(request.getLogin(), request.getPassword());
@@ -40,7 +45,7 @@ public class AuthController {
             JwtService.TokenPair tokens = jwtService.forMember(membreOpt.get());
             return ResponseEntity.ok(LoginResponse.builder()
                     .success(true)
-                    .message("Connexion réussie en tant que membre")
+                    .message(messages.text("success.login.member"))
                     .data(membreOpt.get())
                     .token(tokens.accessToken())
                     .refreshToken(tokens.refreshToken())
@@ -56,7 +61,8 @@ public class AuthController {
             JwtService.TokenPair tokens = jwtService.forPosition(posteOpt.get());
             return ResponseEntity.ok(LoginResponse.builder()
                     .success(true)
-                    .message("Connexion réussie au compte à responsabilité : " + posteOpt.get().getIntitule())
+                    .message(messages.text("success.login.board",
+                            Map.of("position", messages.position(posteOpt.get().getIntitule()))))
                     .data(posteOpt.get())
                     .token(tokens.accessToken())
                     .refreshToken(tokens.refreshToken())
@@ -70,7 +76,7 @@ public class AuthController {
         return jwtService.refresh(request.getRefreshToken())
                 .map(tokens -> ResponseEntity.ok(LoginResponse.builder()
                         .success(true)
-                        .message("Jetons renouvelés")
+                        .message(messages.text("success.tokensRenewed"))
                         .token(tokens.accessToken())
                         .refreshToken(tokens.refreshToken())
                         .build()))

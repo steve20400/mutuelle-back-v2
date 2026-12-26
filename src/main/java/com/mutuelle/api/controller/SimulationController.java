@@ -2,6 +2,7 @@ package com.mutuelle.api.controller;
 
 import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.error.BusinessException;
+import com.mutuelle.api.error.Messages;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.dto.SimulationHorlogeRequest;
 import com.mutuelle.api.service.SimulationClock;
@@ -21,6 +22,9 @@ public class SimulationController {
 
     @Autowired
     private SimulationClock simulationClock;
+
+    @Autowired
+    private Messages messages;
 
     @GetMapping("/horloge")
     public ResponseEntity<Map<String, Object>> obtenirHorloge() {
@@ -46,7 +50,7 @@ public class SimulationController {
         simulationClock.setDateSimulee(parsed);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("success", true);
-        body.put("message", "Horloge simulée activée.");
+        body.put("message", messages.text("success.clockSimulated"));
         body.put("simulee", true);
         body.put("dateActuelle", simulationClock.now().toString());
         return ResponseEntity.ok(body);
@@ -57,7 +61,7 @@ public class SimulationController {
         simulationClock.reset();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("success", true);
-        body.put("message", "Horloge réelle rétablie.");
+        body.put("message", messages.text("success.clockRestored"));
         body.put("simulee", false);
         body.put("dateActuelle", simulationClock.now().toString());
         return ResponseEntity.ok(body);

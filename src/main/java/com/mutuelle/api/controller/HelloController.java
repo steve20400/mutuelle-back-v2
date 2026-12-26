@@ -26,6 +26,9 @@ public class HelloController {
     @GetMapping("/hello")
     public Map<String, String> sayHello() {
         Map<String, String> response = new HashMap<>();
+        // Sonde de disponibilité, jamais affichée : l'application mobile l'appelle pour
+        // réveiller le serveur et choisir son adresse. Ce texte n'a donc pas sa place dans
+        // le catalogue des messages (tâche T1), qui ne contient que ce que des membres lisent.
         response.put("message", "Hello from Mutuelle Spring Boot API!");
         response.put("status", "success");
         response.put("version", version);

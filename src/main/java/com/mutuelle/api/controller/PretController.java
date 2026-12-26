@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import com.mutuelle.api.error.Messages;
+
 import java.util.List;
 
 @RestController
@@ -18,6 +20,9 @@ public class PretController {
 
     @Autowired
     private RemboursementService remboursementService;
+
+    @Autowired
+    private Messages messages;
 
     @GetMapping
     public ResponseEntity<List<Pret>> obtenirTousPrets() {
@@ -40,7 +45,7 @@ public class PretController {
         remboursementService.appliquerPenalite(id);
         return ResponseEntity.ok(LoginResponse.builder()
                 .success(true)
-                .message("Pénalité appliquée avec succès.")
+                .message(messages.text("success.penaltyApplied"))
                 .build());
     }
 }

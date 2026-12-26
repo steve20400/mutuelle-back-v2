@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 /**
  * Écrit les refus de la chaîne de sécurité dans la même forme que les autres erreurs
@@ -23,11 +24,17 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>Le corps est écrit à la main, sans {@code ObjectMapper} : à cet endroit de la chaîne,
  * aucun convertisseur de message n'est garanti, et Spring Boot 4 n'expose plus toujours
- * un bean {@code ObjectMapper}. Les trois seules valeurs variables (le texte du code et
- * l'adresse appelée) passent par {@link #escape(String)}.</p>
+ * un bean {@code ObjectMapper}. Les seules valeurs variables — le texte du code, lu dans
+ * {@code i18n/messages.properties}, et l'adresse appelée — passent par {@link #escape(String)}.</p>
  */
 @Component
 public class SecurityErrorWriter implements AuthenticationEntryPoint, AccessDeniedHandler {
+
+    private final Messages messages;
+
+    public SecurityErrorWriter(Messages messages) {
+        this.messages = messages;
+    }
 
     /** Jeton absent, expiré ou falsifié. */
     @Override
@@ -45,7 +52,7 @@ public class SecurityErrorWriter implements AuthenticationEntryPoint, AccessDeni
 
     private void write(HttpServletRequest request, HttpServletResponse response, ErrorCode code)
             throws IOException {
-        String message = escape(code.messageTemplate());
+        String message = escape(messages.error(code, Map.of()));
         String body = "{\"type\":\"about:blank\""
                 + ",\"status\":" + code.status().value()
                 + ",\"detail\":\"" + message + "\""
