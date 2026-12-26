@@ -289,7 +289,9 @@ jobs:
           check "montant 500 accepte" 201 "$(epargne_code 500)"
           check "montant 5 000 000 accepte" 201 "$(epargne_code 5000000)"
           check "montant 5 000 001 au-dessus du maximum" AMOUNT_TOO_HIGH "$(epargne_de 5000001 | jq -r '.code // empty')"
-          check "centimes refuses" VALIDATION_FAILED "$(epargne_de 1500.50 | jq -r '.code // empty')"
+          check "centimes refuses" AMOUNT_INVALID_FORMAT "$(epargne_de 1500.50 | jq -r '.code // empty')"
+          # Un montant entier ecrit avec deux decimales, comme l'API les renvoie, doit passer.
+          check "montant ecrit « 1000.00 » accepte" 201 "$(epargne_code 1000.00)"
           # 10^15 depassait la colonne de la base et provoquait une erreur 500.
           check "montant enorme : pas de 500" 400 "$(epargne_code 1000000000000000)"
           check "montant enorme : champ signale" VALIDATION_FAILED "$(epargne_de 1000000000000000 | jq -r '.code // empty')"

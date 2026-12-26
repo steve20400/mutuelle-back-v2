@@ -82,6 +82,7 @@ public class VersementService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 
         // Le maximum est la dette de solidarité, vérifiée plus bas : seul le minimum est réglé.
+        AmountLimits.requireWholeFrancs(montant);
         AmountLimits.requireAtLeast(montant, parametresGenerauxService.getParametres().getMontantMinSolidarite());
 
         BigDecimal detteActuelle = membre.getDetteSolidarite();
@@ -116,6 +117,7 @@ public class VersementService {
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 
+        AmountLimits.requireWholeFrancs(montant);
         ParametresGeneraux limites = parametresGenerauxService.getParametres();
         AmountLimits.requireAtLeast(montant, limites.getMontantMinEpargne());
         AmountLimits.requireAtMost(montant, limites.getMontantMaxEpargne());

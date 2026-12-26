@@ -20,7 +20,10 @@ public class DemandePretRequest {
 
     @NotNull(message = "Le montant du prêt est obligatoire")
     @DecimalMin(value = "0.01", message = "Le montant du prêt doit être strictement positif")
-    @Digits(integer = 12, fraction = 0,
-            message = "Le montant s'écrit en francs entiers, sans centimes, et ne peut pas dépasser 12 chiffres")
+    // fraction = 2 et non 0 : l'API renvoie elle-même les montants avec deux décimales
+    // (« 50000.00 »), et un client qui les recopie ne doit pas être refusé. Le refus des
+    // centimes est une règle métier, verifiée par AmountLimits.requireWholeFrancs.
+    @Digits(integer = 12, fraction = 2,
+            message = "Le montant ne peut pas dépasser 12 chiffres")
     private BigDecimal montant;
 }

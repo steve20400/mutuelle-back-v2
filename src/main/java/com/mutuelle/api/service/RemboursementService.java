@@ -86,6 +86,7 @@ public class RemboursementService {
             throw new BusinessException(ErrorCode.AMOUNT_TOO_LOW, "min", BigDecimal.ZERO);
         }
         // Le maximum est le reste a rembourser, verifie plus bas : seul le minimum est regle.
+        AmountLimits.requireWholeFrancs(montant);
         AmountLimits.requireAtLeast(montant, parametresGenerauxService.getParametres().getMontantMinRemboursement());
 
         Membre membre = pret.getMembre();

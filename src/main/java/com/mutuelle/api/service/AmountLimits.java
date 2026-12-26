@@ -17,6 +17,20 @@ public final class AmountLimits {
     private AmountLimits() {
     }
 
+    /**
+     * Refuse les centimes : le franc CFA n'en a pas.
+     *
+     * <p>C'est une règle métier, et non une question de format : le contrôle porte sur la
+     * valeur, pas sur l'écriture. « 50000.00 » passe, « 1500.50 » non — sans quoi un client
+     * qui recopie un montant renvoyé par l'API, toujours écrit avec deux décimales, serait
+     * refusé à tort. C'est l'erreur que cette méthode répare.</p>
+     */
+    public static void requireWholeFrancs(BigDecimal amount) {
+        if (amount != null && amount.stripTrailingZeros().scale() > 0) {
+            throw new BusinessException(ErrorCode.AMOUNT_INVALID_FORMAT);
+        }
+    }
+
     /** Refuse un montant inférieur au minimum réglé, en annonçant ce minimum. */
     public static void requireAtLeast(BigDecimal amount, BigDecimal minimum) {
         if (minimum != null && amount != null && amount.compareTo(minimum) < 0) {
