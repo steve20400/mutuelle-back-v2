@@ -34,6 +34,9 @@ public class JwtService {
 
     public static final String MEMBER_ROLE = "MEMBRE";
 
+    /** Durée de validité du jeton délivré après la saisie du code secret (tâche T4). */
+    public static final Duration PIN_TOKEN_TTL = Duration.ofMinutes(5);
+
     private static final String ISSUER = "mutuelle-enspy";
 
     /** Paire de jetons renvoyée au client. */
@@ -82,6 +85,16 @@ public class JwtService {
         return posteRepository.findById(jwt.getSubject()).map(this::forPosition);
     }
 
+    /**
+     * Jeton court délivré quand le code secret vient d'être vérifié (tâche T4). Il ne
+     * remplace pas le jeton d'accès : il l'accompagne, le temps d'une opération sensible.
+     * Son usage distinct l'empêche d'être accepté comme jeton d'accès.
+     */
+    public String issuePinToken(String subject, String memberId) {
+        Instant now = Instant.now();
+        return encodeToken(subject, null, memberId, JwtConfig.PIN_USAGE, now, PIN_TOKEN_TTL);
+    }
+
     private TokenPair issue(String subject, String role, String memberId) {
         Instant now = Instant.now();
         return new TokenPair(
@@ -95,8 +108,13 @@ public class JwtService {
                 .subject(subject)
                 .issuedAt(now)
                 .expiresAt(now.plus(ttl))
-                .claim("roles", List.of(role))
                 .claim("usage", usage);
+        if (role != null) {
+            claims.claim("roles", List.of(role));
+        }
+        if (JwtConfig.PIN_USAGE.equals(usage)) {
+            claims.claim("pin_verified", true);
+        }
         if (memberId != null) {
             claims.claim("membreId", memberId);
         }

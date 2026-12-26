@@ -35,6 +35,13 @@ public class JwtConfig {
     /** Valeur de la revendication « usage » d'un jeton de renouvellement. */
     public static final String REFRESH_USAGE = "refresh";
 
+    /**
+     * Valeur de la revendication « usage » d'un jeton de code secret (tâche T4).
+     * Il prouve qu'un code correct vient d'être saisi, et ne donne accès à rien par
+     * lui-même : il voyage dans l'en-tête {@code X-Pin-Token}, jamais en Authorization.
+     */
+    public static final String PIN_USAGE = "pin";
+
     @Bean
     public SecretKey jwtKey(JwtProperties properties) {
         byte[] keyBytes;
