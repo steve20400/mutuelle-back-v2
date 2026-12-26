@@ -120,8 +120,14 @@ public enum ErrorCode {
     // -------------------------------------------------------------------------
     /** Un ou plusieurs champs du corps sont invalides : le détail est dans {@code errors}. */
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST),
-    /** Corps illisible : JSON mal formé, ou montant qui n'est pas un nombre. */
+    /** Corps illisible : JSON mal formé. */
     MALFORMED_REQUEST(HttpStatus.BAD_REQUEST),
+    /**
+     * Le montant envoyé n'est pas un nombre : « 2000*5 », « abc », un calcul (tâche T6).
+     * Distinct de {@link #MALFORMED_REQUEST} pour que l'application puisse pointer le
+     * champ du montant plutôt que d'afficher un message général.
+     */
+    AMOUNT_INVALID_FORMAT(HttpStatus.BAD_REQUEST),
     /** Règle métier pas encore dotée de son propre code : le message d'origine est conservé. */
     BUSINESS_RULE_VIOLATED(HttpStatus.BAD_REQUEST),
     /** Toute erreur imprévue. Le détail reste dans les journaux du serveur. */

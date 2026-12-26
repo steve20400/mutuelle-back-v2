@@ -269,6 +269,38 @@ jobs:
           check "langue non prise en charge refusee" 400 "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d '{"langue":"de"}' $API/api/membres/$member_id/langue)"
           check "le membre ne change pas la langue d'un AUTRE" 403 "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d '{"langue":"en"}' $API/api/membres/$other_id/langue)"
 
+          # --- Tache T6 : bornes des montants, et aucune erreur 500 ---
+          # Les neuf cas du critere de fin de la fiche. Le membre a deja paye son
+          # inscription a l'etape des tests de fumee : ses demandes d'epargne passent.
+          limites=$(curl -s -H "Authorization: Bearer $member_token" $API/api/parametres/limites)
+          check "bornes publiees : minimum d'epargne" 500.00 "$(echo "$limites" | jq -r '.minEpargne // empty')"
+          check "bornes publiees : maximum d'epargne" 5000000.00 "$(echo "$limites" | jq -r '.maxEpargne // empty')"
+          epargne_de() {
+            curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+              -d "{\"membreId\":\"$member_id\",\"montant\":$1}" $API/api/versements/epargne
+          }
+          epargne_code() {
+            curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $member_token" \
+              -H 'Content-Type: application/json' -d "{\"membreId\":\"$member_id\",\"montant\":$1}" $API/api/versements/epargne
+          }
+          check "montant 0 refuse" VALIDATION_FAILED "$(epargne_de 0 | jq -r '.code // empty')"
+          check "montant 499 sous le minimum" AMOUNT_TOO_LOW "$(epargne_de 499 | jq -r '.code // empty')"
+          check "minimum annonce dans l'erreur" 500.00 "$(epargne_de 499 | jq -r '.params.min // empty')"
+          check "montant 500 accepte" 201 "$(epargne_code 500)"
+          check "montant 5 000 000 accepte" 201 "$(epargne_code 5000000)"
+          check "montant 5 000 001 au-dessus du maximum" AMOUNT_TOO_HIGH "$(epargne_de 5000001 | jq -r '.code // empty')"
+          check "centimes refuses" VALIDATION_FAILED "$(epargne_de 1500.50 | jq -r '.code // empty')"
+          # 10^15 depassait la colonne de la base et provoquait une erreur 500.
+          check "montant enorme : pas de 500" 400 "$(epargne_code 1000000000000000)"
+          check "montant enorme : champ signale" VALIDATION_FAILED "$(epargne_de 1000000000000000 | jq -r '.code // empty')"
+          calcul=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d "{\"membreId\":\"$member_id\",\"montant\":\"2000*5\"}" $API/api/versements/epargne)
+          check "« 2000*5 » : pas de 500" 400 "$(echo "$calcul" | jq -r '.status // empty')"
+          check "« 2000*5 » : montant illisible" AMOUNT_INVALID_FORMAT "$(echo "$calcul" | jq -r '.code // empty')"
+          lettres=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d "{\"membreId\":\"$member_id\",\"montant\":\"abc\"}" $API/api/versements/epargne)
+          check "« abc » : montant illisible" AMOUNT_INVALID_FORMAT "$(echo "$lettres" | jq -r '.code // empty')"
+
           # --- Tache T4 : code secret du compte, verifie par le serveur ---
           PIN=$API/api/auth/pin
           pin_post() { curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d "$2" "$1"; }

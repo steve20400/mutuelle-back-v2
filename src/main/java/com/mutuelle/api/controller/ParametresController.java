@@ -1,6 +1,7 @@
 package com.mutuelle.api.controller;
 
 import com.mutuelle.api.config.Routes;
+import com.mutuelle.api.dto.LimitesMontants;
 import com.mutuelle.api.entity.ParametresGeneraux;
 import com.mutuelle.api.service.ParametresGenerauxService;
 import jakarta.validation.Valid;
@@ -24,6 +25,12 @@ public class ParametresController {
     @PutMapping
     public ResponseEntity<ParametresGeneraux> updateParametres(@Valid @RequestBody ParametresGeneraux parametres) {
         return ResponseEntity.ok(service.updateParametres(parametres));
+    }
+
+    /** Bornes des montants, lues par l'application pour guider la saisie (tâche T6). */
+    @GetMapping("/limites")
+    public ResponseEntity<LimitesMontants> getLimites() {
+        return ResponseEntity.ok(LimitesMontants.de(service.getParametres()));
     }
 
     @GetMapping("/montant-inscription")

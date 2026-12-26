@@ -84,14 +84,35 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Corps illisible. C'est aussi le cas quand un montant arrive en texte : le mobile
-     * envoyait {@code "2000*5"} et recevait jusqu'ici une page d'erreur de Spring.
+     * Corps illisible. Le cas le plus fréquent est un montant arrivé en texte : le mobile
+     * envoyait {@code "2000*5"} et recevait jusqu'ici une page d'erreur de Spring. On le
+     * distingue du reste (tâche T6) pour que l'application puisse pointer le champ du
+     * montant au lieu d'afficher un message général.
      */
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class})
     public ProblemDetail handleUnreadable(Exception exception, HttpServletRequest request) {
         log.debug("Demande mal formée sur {} : {}", request.getRequestURI(), exception.getMessage());
-        return problem(ErrorCode.MALFORMED_REQUEST, null, Map.of(), request);
+        return problem(amountOrMalformed(exception), null, Map.of(), request);
+    }
+
+    /**
+     * Reconnaît un montant illisible parmi les corps illisibles.
+     *
+     * <p>La cause précise vient de la bibliothèque JSON, dont le nom de paquet a changé
+     * avec Spring Boot 4 : on s'appuie donc sur le nom simple de la classe et sur le type
+     * visé, et non sur un import. Si la reconnaissance échoue, on retombe sur
+     * {@code MALFORMED_REQUEST}, qui reste juste — la dégradation est sans danger.</p>
+     */
+    private static ErrorCode amountOrMalformed(Exception exception) {
+        Throwable cause = exception;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        boolean badFormat = cause.getClass().getSimpleName().startsWith("InvalidFormat");
+        String detail = String.valueOf(cause.getMessage());
+        boolean aboutANumber = detail.contains("BigDecimal") || detail.contains("java.lang.Number");
+        return badFormat && aboutANumber ? ErrorCode.AMOUNT_INVALID_FORMAT : ErrorCode.MALFORMED_REQUEST;
     }
 
     /** Rôle insuffisant pour la route (contrôle de SecurityConfig). */
