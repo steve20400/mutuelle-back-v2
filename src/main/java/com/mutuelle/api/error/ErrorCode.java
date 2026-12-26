@@ -85,9 +85,15 @@ public enum ErrorCode {
     WRONG_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST),
     PASSWORD_REQUIRED(HttpStatus.BAD_REQUEST),
     PASSWORD_EMPTY(HttpStatus.BAD_REQUEST),
-    /** Réservé à la tâche T4 (code secret vérifié par le serveur). */
+    /** Code secret incorrect (tâche T4). Les essais restants sont dans {@code params}. */
     PIN_INVALID(HttpStatus.BAD_REQUEST),
-    /** Réservé à la tâche T7 (verrouillage après plusieurs échecs). */
+    /** Cinq essais ratés : le compte refuse le code pendant quinze minutes (tâche T4). */
+    PIN_LOCKED(HttpStatus.LOCKED),
+    /** Un code secret existe déjà : il se change, il ne se recrée pas. */
+    PIN_ALREADY_SET(HttpStatus.CONFLICT),
+    /** Aucun code secret n'a encore été choisi pour ce compte. */
+    PIN_NOT_SET(HttpStatus.CONFLICT),
+    /** Réservé à la tâche T7 (verrouillage après plusieurs échecs de connexion). */
     ACCOUNT_LOCKED(HttpStatus.LOCKED),
 
     // -------------------------------------------------------------------------

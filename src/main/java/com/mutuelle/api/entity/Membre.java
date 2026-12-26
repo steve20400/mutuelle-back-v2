@@ -1,5 +1,6 @@
 package com.mutuelle.api.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
@@ -19,7 +20,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Membre {
+public class Membre implements PinHolder {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -106,6 +107,22 @@ public class Membre {
     @Column(name = "langue_preferee", nullable = false, length = 2)
     @Builder.Default
     private String languePreferee = "fr";
+
+    // --- Code secret du compte (tâche T4) -----------------------------------
+    // Jamais en clair, jamais renvoyé : seul le serveur le vérifie.
+
+    @JsonIgnore
+    @Column(name = "pin_hash", length = 100)
+    private String pinHash;
+
+    @JsonIgnore
+    @Column(name = "pin_failed_attempts", nullable = false)
+    @Builder.Default
+    private Integer pinFailedAttempts = 0;
+
+    @JsonIgnore
+    @Column(name = "pin_locked_until")
+    private LocalDateTime pinLockedUntil;
 
     @Column(name = "etat", nullable = false, length = 50)
     @Builder.Default

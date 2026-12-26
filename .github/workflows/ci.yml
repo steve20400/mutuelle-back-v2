@@ -269,6 +269,43 @@ jobs:
           check "langue non prise en charge refusee" 400 "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d '{"langue":"de"}' $API/api/membres/$member_id/langue)"
           check "le membre ne change pas la langue d'un AUTRE" 403 "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d '{"langue":"en"}' $API/api/membres/$other_id/langue)"
 
+          # --- Tache T4 : code secret du compte, verifie par le serveur ---
+          PIN=$API/api/auth/pin
+          pin_post() { curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d "$2" "$1"; }
+          pin_code() { curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d "$2" "$1"; }
+
+          check "code secret : aucun au depart" false "$(curl -s -H "Authorization: Bearer $member_token" $PIN/status | jq -r '.hasPin')"
+          check "code secret : creation" 200 "$(pin_code $PIN '{"pin":"4821"}')"
+          check "code secret : present ensuite" true "$(curl -s -H "Authorization: Bearer $member_token" $PIN/status | jq -r '.hasPin')"
+          check "code secret : pas de seconde creation" PIN_ALREADY_SET "$(pin_post $PIN '{"pin":"1111"}' | jq -r '.code // empty')"
+          check "code secret : format refuse" VALIDATION_FAILED "$(pin_post $PIN/verify '{"pin":"12"}' | jq -r '.code // empty')"
+          faux=$(pin_post $PIN/verify '{"pin":"0000"}')
+          check "code secret : mauvais code" PIN_INVALID "$(echo "$faux" | jq -r '.code // empty')"
+          check "code secret : essais restants annonces" 4 "$(echo "$faux" | jq -r '.params.remaining // empty')"
+          verifie=$(pin_post $PIN/verify '{"pin":"4821"}')
+          pin_token=$(echo "$verifie" | jq -r '.pinToken // empty')
+          check "code secret : jeton delivre" true "$([ -n "$pin_token" ] && echo true || echo false)"
+          check "code secret : duree annoncee" 300 "$(echo "$verifie" | jq -r '.expiresIn // empty')"
+          # Le jeton de code n'ouvre aucune porte par lui-meme : il n'est pas un jeton d'acces.
+          check "jeton de code refuse comme jeton d'acces" 401 "$(http_status -H "Authorization: Bearer $pin_token" $API/api/membres/$member_id)"
+          check "code secret : changement sans l'ancien" PIN_INVALID "$(pin_post $PIN/change '{"currentPin":"0000","newPin":"1937"}' | jq -r '.code // empty')"
+          check "code secret : changement" 200 "$(pin_code $PIN/change '{"currentPin":"4821","newPin":"1937"}')"
+          check "code secret : l'ancien ne marche plus" PIN_INVALID "$(pin_post $PIN/verify '{"pin":"4821"}' | jq -r '.code // empty')"
+          check "code secret : le nouveau marche" 200 "$(pin_code $PIN/verify '{"pin":"1937"}')"
+          # Cinq essais rates : les quatre premiers refusent, le cinquieme bloque le compte.
+          for i in 1 2 3 4; do pin_code $PIN/verify '{"pin":"0000"}' > /dev/null; done
+          bloque=$(pin_post $PIN/verify '{"pin":"0000"}')
+          check "code secret : bloque au cinquieme essai" PIN_LOCKED "$(echo "$bloque" | jq -r '.code // empty')"
+          check "code secret : blocage en 423" 423 "$(echo "$bloque" | jq -r '.status // empty')"
+          check "code secret : le bon code reste refuse pendant le blocage" PIN_LOCKED "$(pin_post $PIN/verify '{"pin":"1937"}' | jq -r '.code // empty')"
+          # Code oublie : le mot de passe reprend la main, et leve le blocage.
+          check "code secret : oubli, mauvais mot de passe" WRONG_CURRENT_PASSWORD "$(pin_post $PIN/reset '{"password":"faux","newPin":"2468"}' | jq -r '.code // empty')"
+          check "code secret : oubli avec le mot de passe" 200 "$(pin_code $PIN/reset '{"password":"MonMot2Passe!","newPin":"2468"}')"
+          check "code secret : blocage leve" 200 "$(pin_code $PIN/verify '{"pin":"2468"}')"
+          check "code secret : rien sans jeton de connexion" 401 "$(http_status $API/api/auth/pin/status)"
+          # Chaque compte a le sien : le poste du bureau n'herite pas de celui du membre.
+          check "code secret : le bureau n'a pas celui du membre" false "$(curl -s -H "Authorization: Bearer $sg_token" $PIN/status | jq -r '.hasPin')"
+
           # --- Verrou optimiste : 20 validations simultanees du meme versement ---
           tr_token=$(curl -s -H 'Content-Type: application/json' \
             -d '{"login":"tresorier@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration | jq -r '.token // empty')
