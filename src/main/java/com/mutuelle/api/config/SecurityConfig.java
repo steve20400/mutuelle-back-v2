@@ -15,10 +15,12 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 import com.mutuelle.api.error.SecurityErrorWriter;
+import com.mutuelle.api.security.PinStepUpFilter;
 
 import java.util.Arrays;
 import java.util.Set;
@@ -36,7 +38,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProperties properties,
                                                    JwtDecoder jwtDecoder,
-                                                   SecurityErrorWriter errorWriter) throws Exception {
+                                                   SecurityErrorWriter errorWriter,
+                                                   PinStepUpFilter pinStepUpFilter) throws Exception {
         http
             .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf.disable());
@@ -96,7 +99,11 @@ public class SecurityConfig {
             // passent par les mêmes écrivains : une seule forme d'erreur pour le client.
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint(errorWriter)
-                .accessDeniedHandler(errorWriter));
+                .accessDeniedHandler(errorWriter))
+            // Après l'authentification, et seulement si le jeton est exigé : le code secret
+            // avant une opération d'argent (tâche T5). Le filtre a besoin de savoir qui est
+            // connecté, il vient donc après la lecture du jeton.
+            .addFilterAfter(pinStepUpFilter, BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 

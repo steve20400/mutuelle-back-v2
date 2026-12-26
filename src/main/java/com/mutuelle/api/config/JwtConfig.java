@@ -25,7 +25,7 @@ import java.util.List;
 
 /** Clé, encodeur et décodeur des jetons JWT signés en HS256. */
 @Configuration
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, PinProperties.class})
 @Slf4j
 public class JwtConfig {
 
