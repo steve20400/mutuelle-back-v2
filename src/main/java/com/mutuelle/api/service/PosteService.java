@@ -25,6 +25,9 @@ public class PosteService {
     @Autowired
     private PasswordService passwordService;
 
+    @Autowired
+    private LoginAttemptService loginAttemptService;
+
     public List<Poste> getAllPostes() {
         return posteRepository.findAll();
     }
@@ -33,15 +36,27 @@ public class PosteService {
         return posteRepository.findById(id);
     }
 
+    /**
+     * Connexion d'un poste du bureau, avec le compteur de tentatives de la tâche T7.
+     * Le compteur est propre au poste : le verrouiller ne verrouille pas le membre qui
+     * l'occupe, ni l'inverse.
+     */
     public Optional<Poste> loginAdministration(String login, String password) {
         Optional<Poste> posteOpt = posteRepository.findByLogin(login);
-        if (posteOpt.isPresent()) {
-            Poste poste = posteOpt.get();
-            if (passwordService.matches(password, poste.getMotDePasse())) {
-                return Optional.of(poste);
-            }
+        if (posteOpt.isEmpty()) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        Poste poste = posteOpt.get();
+        loginAttemptService.requireNotLocked(poste);
+        if (!passwordService.matches(password, poste.getMotDePasse())) {
+            BusinessException locked = loginAttemptService.recordFailure(poste);
+            if (locked != null) {
+                throw locked;
+            }
+            return Optional.empty();
+        }
+        loginAttemptService.recordSuccess(poste);
+        return Optional.of(poste);
     }
 
     public Optional<Membre> getMembreOccupantPoste(IntitulePoste intitule) {

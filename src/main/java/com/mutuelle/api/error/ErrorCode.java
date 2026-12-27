@@ -98,8 +98,14 @@ public enum ErrorCode {
     PIN_ALREADY_SET(HttpStatus.CONFLICT),
     /** Aucun code secret n'a encore été choisi pour ce compte. */
     PIN_NOT_SET(HttpStatus.CONFLICT),
-    /** Réservé à la tâche T7 (verrouillage après plusieurs échecs de connexion). */
+    /** Cinq mots de passe faux de suite : le compte refuse la connexion (tâche T7). */
     ACCOUNT_LOCKED(HttpStatus.LOCKED),
+    /** Trop de tentatives depuis cette adresse ou sur cet identifiant (tâche T7). */
+    TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS),
+    /** La connexion exige la vérification anti-robot, qui n'a pas été fournie (tâche T7). */
+    CAPTCHA_REQUIRED(HttpStatus.BAD_REQUEST),
+    /** La vérification anti-robot a été refusée par Cloudflare (tâche T7). */
+    CAPTCHA_INVALID(HttpStatus.BAD_REQUEST),
 
     // -------------------------------------------------------------------------
     // Ressources introuvables

@@ -20,7 +20,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Membre implements PinHolder {
+public class Membre implements PinHolder, LockableAccount {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -159,5 +159,22 @@ public class Membre implements PinHolder {
         } else {
             this.etat = "a jour";
         }
+    }
+
+    // --- Verrouillage de la connexion (tâche T7) -----------------------------
+
+    @JsonIgnore
+    @Column(name = "failed_login_attempts", nullable = false)
+    @Builder.Default
+    private Integer failedLoginAttempts = 0;
+
+    @JsonIgnore
+    @Column(name = "login_locked_until")
+    private LocalDateTime loginLockedUntil;
+
+    /** Nom de connexion d'un membre : son adresse courriel. */
+    @Override
+    public String getLoginName() {
+        return couriel;
     }
 }

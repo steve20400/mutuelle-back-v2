@@ -57,6 +57,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                         Routes.AUTH + "/login-membre", Routes.AUTH + "/login-administration", Routes.AUTH + "/refresh").permitAll()
                 .requestMatchers(Routes.HELLO, "/error", Routes.SWAGGER_UI, Routes.SWAGGER_PAGE, Routes.OPENAPI).permitAll()
+                // Page du contrôle anti-robot : elle s'affiche avant toute connexion (T7).
+                .requestMatchers(HttpMethod.GET, Routes.CAPTCHA).permitAll()
 
                 // Membres : création par le secrétaire général, liste pour le bureau,
                 // fiche et données personnelles pour le membre lui-même ou le bureau.

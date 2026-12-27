@@ -56,7 +56,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-49 codes.
+52 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
@@ -94,7 +94,10 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `PIN_REQUIRED` | 401 | Saisissez votre code secret pour confirmer cette opération. |
 | `PIN_ALREADY_SET` | 409 | Un code secret existe déjà pour ce compte. Utilisez « Changer le code secret ». |
 | `PIN_NOT_SET` | 409 | Aucun code secret n'a encore été choisi pour ce compte. |
-| `ACCOUNT_LOCKED` | 423 | Compte verrouillé. Réessayez dans {minutes} minutes. |
+| `ACCOUNT_LOCKED` | 423 | Trop de tentatives. Ce compte sera de nouveau accepté dans {minutes} minutes. |
+| `TOO_MANY_ATTEMPTS` | 429 | Trop de tentatives en peu de temps. Patientez {seconds} secondes avant de réessayer. |
+| `CAPTCHA_REQUIRED` | 400 | Confirmez que vous n'êtes pas un robot pour continuer. |
+| `CAPTCHA_INVALID` | 400 | La vérification n'a pas abouti. Recommencez-la. |
 | `MEMBER_NOT_FOUND` | 404 | Ce membre n'existe pas. |
 | `POSITION_NOT_FOUND` | 404 | Ce poste n'existe pas. |
 | `PAYMENT_NOT_FOUND` | 404 | Ce versement n'existe pas. |

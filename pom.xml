@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.mutuelle</groupId>
 	<artifactId>api</artifactId>
-	<version>1.11.1</version>
+	<version>1.12.0</version>
 	<name>api</name>
 	<description>API for Mutuelle application</description>
 	<url/>
@@ -113,6 +113,15 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
+		</dependency>
+		<!-- Limitation du nombre de tentatives de connexion (tache T7). Variante
+		     « jdk17 » : celle qui correspond a notre Java 21. Un seul serveur, donc le
+		     module de base suffit : les variantes Redis ou Hazelcast ne servent qu'a
+		     partager les compteurs entre plusieurs instances. -->
+		<dependency>
+			<groupId>com.bucket4j</groupId>
+			<artifactId>bucket4j_jdk17-core</artifactId>
+			<version>8.14.0</version>
 		</dependency>
 	</dependencies>
 

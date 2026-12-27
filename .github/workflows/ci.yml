@@ -77,6 +77,9 @@ jobs:
           # elles-memes.
           SECURITY_JWT_REQUIRED: "false"
           SECURITY_PIN_REQUIRED: "false"
+          # La limitation est verifiee par son etape dediee : ces etapes-ci se
+          # connectent des dizaines de fois en quelques secondes.
+          SECURITY_RATE_LIMIT_ENABLED: "false"
         run: |
           java -jar target/*.jar > startup.log 2>&1 &
           echo $! > app.pid
@@ -186,6 +189,7 @@ jobs:
           DB_USER: mutuelle_ci
           DB_PASSWORD: mutuelle_ci
           SECURITY_JWT_REQUIRED: "true"
+          SECURITY_RATE_LIMIT_ENABLED: "false"
           SECURITY_JWT_SECRET: valeur-de-test-uniquement-pour-l-integration-continue
           FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/test-data
         run: |
@@ -399,6 +403,9 @@ jobs:
           DB_PASSWORD: mutuelle_ci
           SECURITY_JWT_REQUIRED: "true"
           SECURITY_PIN_REQUIRED: "true"
+          # La limitation est verifiee par son etape dediee : ces etapes-ci se
+          # connectent des dizaines de fois en quelques secondes.
+          SECURITY_RATE_LIMIT_ENABLED: "false"
           SECURITY_JWT_SECRET: valeur-de-test-uniquement-pour-l-integration-continue
           FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/test-data
         run: |
@@ -481,6 +488,90 @@ jobs:
           { echo "## Code secret exige sur les operations d'argent"; echo; cat pin.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) en echec"; grep -E "ERROR|Exception" pin.log | head -20; exit 1; }
 
+      - name: "Anti-robot : limitation et verrouillage (tache T7)"
+        if: steps.startup.outputs.result == 'demarree'
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_NAME: mutuelle_ci
+          DB_USER: mutuelle_ci
+          DB_PASSWORD: mutuelle_ci
+          SECURITY_JWT_SECRET: valeur-de-test-uniquement-pour-l-integration-continue
+          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/test-data
+          # Les deux protections de cette tache sont actives ici, et seulement ici : les
+          # etapes precedentes se connectent trop souvent pour cohabiter avec elles.
+          SECURITY_RATE_LIMIT_ENABLED: "true"
+          SECURITY_RATE_LIMIT_MAX: "5"
+        run: |
+          kill "$(cat app.pid)" 2>/dev/null || true
+          sleep 5
+          java -jar target/*.jar > antibot.log 2>&1 &
+          echo $! > app.pid
+          for i in $(seq 1 100); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello)" = "200" ] && break
+            sleep 3
+          done
+          API=http://localhost:8080
+          failures=0
+          check() {
+            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; failures=$((failures + 1)); fi
+            echo "| $1 | $2 | $3 |" >> antibot.md
+          }
+          echo "| Verification | Attendu | Obtenu |" > antibot.md
+          echo "|---|---|---|" >> antibot.md
+          # Chaque compteur est par adresse d'origine : on change d'adresse declaree pour
+          # isoler les scenarios les uns des autres, comme le ferait le mandataire d'un
+          # hebergeur. C'est aussi la preuve que l'en-tete est bien lu.
+          essai() {  # $1 adresse, $2 identifiant, $3 mot de passe
+            curl -s -o /dev/null -w '%{http_code}' -X POST -H "X-Forwarded-For: $1" \
+              -H 'Content-Type: application/json' \
+              -d "{\"login\":\"$2\",\"password\":\"$3\"}" $API/api/auth/login-membre
+          }
+          corps() {
+            curl -s -X POST -H "X-Forwarded-For: $1" -H 'Content-Type: application/json' \
+              -d "{\"login\":\"$2\",\"password\":\"$3\"}" $API/api/auth/login-membre
+          }
+
+          # --- 1. Limitation : le sixieme essai d'une meme adresse est refuse -----------
+          for i in 1 2 3 4 5; do essai 203.0.113.10 "inconnu$i@ci.test" faux > /dev/null; done
+          sixieme=$(corps 203.0.113.10 "inconnu6@ci.test" faux)
+          check "sixieme tentative depuis la meme adresse" TOO_MANY_ATTEMPTS \
+            "$(echo "$sixieme" | jq -r '.code // empty')"
+          check "limitation en 429" 429 "$(echo "$sixieme" | jq -r '.status // empty')"
+          check "delai d'attente annonce" true \
+            "$(echo "$sixieme" | jq -r '(.params.seconds // 0) > 0')"
+          # Une autre adresse n'est pas penalisee par la premiere.
+          check "une autre adresse n'est pas bloquee" 401 "$(essai 203.0.113.11 inconnu@ci.test faux)"
+
+          # --- 2. Verrouillage du compte apres cinq mots de passe faux ------------------
+          # Adresse distincte pour que la limitation ne masque pas le verrouillage.
+          for i in 1 2 3 4; do
+            check "mot de passe faux $i sur 5" 401 "$(essai 203.0.113.20 fumee@ci.test faux)"
+          done
+          cinquieme=$(corps 203.0.113.20 fumee@ci.test faux)
+          check "compte verrouille au cinquieme" ACCOUNT_LOCKED "$(echo "$cinquieme" | jq -r '.code // empty')"
+          check "verrouillage en 423" 423 "$(echo "$cinquieme" | jq -r '.status // empty')"
+          # Le bon mot de passe ne rouvre pas un compte verrouille.
+          verrouille=$(corps 203.0.113.21 fumee@ci.test 'MonMot2Passe!')
+          check "le bon mot de passe reste refuse pendant le verrouillage" ACCOUNT_LOCKED \
+            "$(echo "$verrouille" | jq -r '.code // empty')"
+          # Un autre compte n'est pas affecte.
+          check "un autre compte se connecte normalement" 200 \
+            "$(essai 203.0.113.22 ernest.mballa@mutuelle.test 'Test2026!')"
+
+          # --- 3. Page du controle anti-robot ------------------------------------------
+          check "page du controle accessible sans connexion" 200 \
+            "$(curl -s -o /dev/null -w '%{http_code}' $API/captcha)"
+          # Aucune cle n'est configuree en verification : le controle ne doit rien exiger,
+          # sinon plus personne ne pourrait se connecter.
+          check "sans cle Cloudflare, aucun controle exige" 200 \
+            "$(essai 203.0.113.23 ernest.mballa@mutuelle.test 'Test2026!')"
+          check "la page le dit clairement" true \
+            "$(curl -s $API/captcha | grep -c 'pas encore configuree' | sed 's/^[1-9][0-9]*$/true/;s/^0$/false/')"
+
+          { echo "## Anti-robot (tache T7)"; echo; cat antibot.md; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) en echec"; grep -E "ERROR|Exception" antibot.log | head -20; exit 1; }
+
       - name: Resume du demarrage
         if: always()
         run: |
@@ -558,6 +649,7 @@ jobs:
       # les listes sans jeton. Les protections sont verifiees par le job principal.
       SECURITY_JWT_REQUIRED: "false"
       SECURITY_PIN_REQUIRED: "false"
+      SECURITY_RATE_LIMIT_ENABLED: "false"
 
     steps:
       - name: Recuperer le code

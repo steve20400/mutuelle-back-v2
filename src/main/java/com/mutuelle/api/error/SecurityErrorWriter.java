@@ -57,12 +57,18 @@ public class SecurityErrorWriter implements AuthenticationEntryPoint, AccessDeni
      */
     public void write(HttpServletRequest request, HttpServletResponse response, ErrorCode code)
             throws IOException {
-        String message = escape(messages.error(code, Map.of()));
+        write(request, response, code, Map.of());
+    }
+
+    /** Même chose, avec les valeurs qui complètent le message et partent dans « params ». */
+    public void write(HttpServletRequest request, HttpServletResponse response, ErrorCode code,
+                      Map<String, Object> params) throws IOException {
+        String message = escape(messages.error(code, params));
         String body = "{\"type\":\"about:blank\""
                 + ",\"status\":" + code.status().value()
                 + ",\"detail\":\"" + message + "\""
                 + ",\"code\":\"" + code.name() + "\""
-                + ",\"params\":{}"
+                + ",\"params\":" + json(params)
                 + ",\"message\":\"" + message + "\""
                 + ",\"path\":\"" + escape(request.getRequestURI()) + "\"}";
 
@@ -70,6 +76,33 @@ public class SecurityErrorWriter implements AuthenticationEntryPoint, AccessDeni
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write(body);
+    }
+
+    /**
+     * Écrit les paramètres en JSON. Seules des valeurs simples y figurent — un nombre de
+     * secondes, de minutes — donc pas besoin d'une bibliothèque : un nombre s'écrit tel
+     * quel, tout le reste entre guillemets et échappé.
+     */
+    private static String json(Map<String, Object> params) {
+        if (params == null || params.isEmpty()) {
+            return "{}";
+        }
+        StringBuilder out = new StringBuilder("{");
+        boolean first = true;
+        for (Map.Entry<String, Object> param : params.entrySet()) {
+            if (!first) {
+                out.append(',');
+            }
+            first = false;
+            out.append('"').append(escape(param.getKey())).append("\":");
+            Object value = param.getValue();
+            if (value instanceof Number) {
+                out.append(value);
+            } else {
+                out.append('"').append(escape(String.valueOf(value))).append('"');
+            }
+        }
+        return out.append('}').toString();
     }
 
     /** Échappement JSON des guillemets, barres obliques inverses et caractères de contrôle. */

@@ -65,4 +65,10 @@ public final class Routes {
     public static final String EVENTS = API + "/events";
     /** Horloge simulée, pour tester les échéances sans attendre. */
     public static final String SIMULATION = API + "/simulation";
+
+    /**
+     * Page du contrôle anti-robot (tâche T7). Hors de {@code /api} : c'est une page web,
+     * ouverte dans une vue par l'application, et non un appel de l'API.
+     */
+    public static final String CAPTCHA = "/captcha";
 }
