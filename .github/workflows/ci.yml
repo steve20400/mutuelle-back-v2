@@ -329,7 +329,8 @@ jobs:
           check "code faux refuse" CODE_INVALID \
             "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
                -d '{"code":"000000"}' $MAILS/verify | jq -r '.code // empty')"
-          check "essais restants annonces" 4 \
+          # Deuxieme essai rate : il en reste 3 sur 5, et non 4.
+          check "essais restants annonces" 3 \
             "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
                -d '{"code":"000001"}' $MAILS/verify | jq -r '.params.remaining // empty')"
           check "code mal forme refuse" VALIDATION_FAILED \
