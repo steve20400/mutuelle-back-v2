@@ -96,8 +96,9 @@ public class MembreService {
         
         if (updated.getMotDePasse() != null && !updated.getMotDePasse().trim().isEmpty()) {
             // Même chemin que les routes du mot de passe (tâche T10) : règles vérifiées,
-            // sessions fermées, titulaire averti.
-            passwordChangeService.appliquerNouveauMotDePasse(existing, updated.getMotDePasse());
+            // sessions fermées, titulaire averti. L'enregistrement reste celui de cette
+            // méthode, un peu plus bas, et il n'y en a qu'un.
+            passwordChangeService.preparerNouveauMotDePasse(existing, updated.getMotDePasse());
         }
         
         return membreRepository.save(existing);
@@ -212,9 +213,9 @@ public class MembreService {
             }
         }
 
-        // L'écriture elle-même, les règles du mot de passe, la fermeture des sessions ouvertes
-        // sur les autres téléphones et l'avertissement au titulaire : tâche T10.
-        passwordChangeService.appliquerNouveauMotDePasse(existing, nouveauMotDePasse);
+        // Les règles du mot de passe, la fermeture des sessions ouvertes sur les autres
+        // téléphones et l'avertissement au titulaire : tâche T10.
+        passwordChangeService.preparerNouveauMotDePasse(existing, nouveauMotDePasse);
         // Propre à cette route : c'est elle qui sert d'activation du compte.
         existing.setCompteVerifie(true);
         return membreRepository.save(existing);

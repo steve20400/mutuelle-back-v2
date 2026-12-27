@@ -92,7 +92,8 @@ public class PosteService {
         if (updated.getMotDePasse() != null && !updated.getMotDePasse().trim().isEmpty()) {
             // Même chemin que les routes du mot de passe (tâche T10) : règles vérifiées,
             // sessions fermées sur les autres téléphones, titulaire du poste averti.
-            passwordChangeService.appliquerNouveauMotDePasse(existing, updated.getMotDePasse());
+            // L'enregistrement reste celui de cette méthode, et il n'y en a qu'un.
+            passwordChangeService.preparerNouveauMotDePasse(existing, updated.getMotDePasse());
         }
         
         if (updated.getMembre() != null && updated.getMembre().getId() != null) {

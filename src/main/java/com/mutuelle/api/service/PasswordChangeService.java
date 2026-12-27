@@ -222,25 +222,32 @@ public class PasswordChangeService {
     // Parties communes
     // =========================================================================
     /**
-     * Écrit un nouveau mot de passe sur un compte déjà identifié par l'appelant (tâche T10).
+     * Pose un nouveau mot de passe sur un compte déjà identifié par l'appelant, <b>sans
+     * l'enregistrer</b> (tâche T10).
      *
      * <p>Point d'entrée des routes antérieures à cette tâche — activation du compte, changement
      * depuis « Mon compte », modification d'un poste — qui vérifient elles-mêmes le droit
-     * d'agir, puis confient l'écriture ici. Elles obtiennent ainsi les mêmes règles de mot de
-     * passe, la même fermeture des sessions et le même avertissement par courriel : une règle
-     * qu'une seule route applique se contourne par les autres.</p>
+     * d'agir, modifient d'autres champs au passage, puis enregistrent une fois. Elles obtiennent
+     * ainsi les mêmes règles de mot de passe, la même fermeture des sessions et le même
+     * avertissement par courriel : une règle qu'une seule route applique se contourne par les
+     * autres.</p>
+     *
+     * <p><b>C'est à l'appelant d'enregistrer</b>, et une seule fois. Enregistrer ici en plus
+     * ferait deux écritures successives du même membre, que le contrôle de concurrence de la
+     * version 1.11 refuse à juste titre : la seconde travaillerait sur une version périmée.</p>
      */
-    public void appliquerNouveauMotDePasse(PasswordAccount compte, String nouveauMotDePasse) {
-        appliquer(compte, nouveauMotDePasse, false);
+    public void preparerNouveauMotDePasse(PasswordAccount compte, String nouveauMotDePasse) {
+        preparer(compte, nouveauMotDePasse, false);
     }
 
     /**
-     * Écrit le nouveau mot de passe, ferme les sessions ouvertes, lève le verrou des tentatives
-     * ratées et avertit le titulaire. Les quatre vont ensemble : écrire le mot de passe sans
+     * Pose le nouveau mot de passe, ferme les sessions ouvertes, lève le verrou des tentatives
+     * ratées et avertit le titulaire. Les quatre vont ensemble : poser le mot de passe sans
      * fermer les sessions laisserait l'ancien titulaire connecté, et sans avertir, un vol de
-     * compte passerait inaperçu.
+     * compte passerait inaperçu. Rien n'est enregistré : voir
+     * {@link #preparerNouveauMotDePasse}.
      */
-    private void appliquer(PasswordAccount compte, String nouveauMotDePasse, boolean provisoire) {
+    private void preparer(PasswordAccount compte, String nouveauMotDePasse, boolean provisoire) {
         policy.verifier(nouveauMotDePasse, compte);
         if (passwords.matches(nouveauMotDePasse, compte.getMotDePasse())) {
             throw new BusinessException(ErrorCode.PASSWORD_SAME_AS_OLD);
@@ -248,16 +255,30 @@ public class PasswordChangeService {
         compte.setMotDePasse(passwords.encode(nouveauMotDePasse));
         compte.setDoitChangerMotDePasse(provisoire);
         fermerLesSessions(compte);
-        loginAttempts.recordSuccess(compte);
+        // Le verrou des tentatives ratées tombe : retrouver son mot de passe est précisément la
+        // façon légitime de rouvrir un compte bloqué. Les compteurs sont remis à la main plutôt
+        // que par LoginAttemptService.recordSuccess, qui enregistrerait de son côté — une
+        // écriture de plus, et le contrôle de concurrence refuserait celle de l'appelant.
+        compte.setFailedLoginAttempts(0);
+        compte.setLoginLockedUntil(null);
         // « compteVerifie » n'est pas touché ici : dans le logiciel reçu, il marque l'activation
         // du compte par son titulaire, et c'est la route d'activation qui le pose. Le poser à
         // chaque écriture rendrait l'ancien mot de passe obligatoire après une simple
         // modification de fiche par le secrétaire général — un comportement sans rapport avec
         // cette tâche.
-        enregistrer(compte);
 
+        // L'avertissement part avant l'enregistrement de l'appelant. Si celui-ci échouait, le
+        // titulaire recevrait un avis pour un changement qui n'a pas eu lieu ; l'avis l'invite
+        // à prévenir le secrétaire général, ce qui ne porte pas à conséquence. L'inverse — un
+        // changement effectué sans avertissement — laisserait un vol de compte invisible.
         titulaireVerifie(compte).ifPresent(titulaire ->
                 MailTextes.motDePasseChange(mails, titulaire, LocalDateTime.now().format(HORODATAGE)));
+    }
+
+    /** Pose le nouveau mot de passe <b>et</b> l'enregistre : les routes propres à cette tâche. */
+    private void appliquer(PasswordAccount compte, String nouveauMotDePasse, boolean provisoire) {
+        preparer(compte, nouveauMotDePasse, provisoire);
+        enregistrer(compte);
     }
 
     /**
