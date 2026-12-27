@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -46,4 +47,11 @@ public class Exercice {
 
     @Column(name = "part_solidarite", precision = 15, scale = 2)
     private BigDecimal partSolidarite;
+
+    /**
+     * Date limite de versement de la solidarité, fixée par le secrétaire général (tâche T8).
+     * Sans elle, aucun rappel de solidarité ne part : on ne saurait pas de quand compter.
+     */
+    @Column(name = "date_limite_solidarite")
+    private LocalDate dateLimiteSolidarite;
 }

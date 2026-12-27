@@ -49,10 +49,13 @@ public class LoginAttemptService {
 
     private final MembreRepository membreRepository;
     private final PosteRepository posteRepository;
+    private final NotificationEvents evenements;
 
-    public LoginAttemptService(MembreRepository membreRepository, PosteRepository posteRepository) {
+    public LoginAttemptService(MembreRepository membreRepository, PosteRepository posteRepository,
+                               NotificationEvents evenements) {
         this.membreRepository = membreRepository;
         this.posteRepository = posteRepository;
+        this.evenements = evenements;
     }
 
     /**
@@ -85,6 +88,9 @@ public class LoginAttemptService {
             // d'envoi de courriels. En attendant, la trace reste dans les journaux.
             log.warn("[CONNEXION] Compte {} ({}) verrouille jusqu'a {} apres {} mots de passe faux",
                     account.getId(), account.getLoginName(), until, MAX_ATTEMPTS);
+            // Prevenir le titulaire : c'est peut-etre quelqu'un qui cherche son mot de passe.
+            // Pour un poste du bureau, c'est le membre qui l'occupe qui porte le telephone.
+            evenements.compteVerrouille(titulaire(account), minutesUntil(until));
             return new BusinessException(ErrorCode.ACCOUNT_LOCKED, "minutes", minutesUntil(until));
         }
         account.setFailedLoginAttempts(attempts);
@@ -106,6 +112,11 @@ public class LoginAttemptService {
 
     private static long minutesUntil(LocalDateTime until) {
         return Math.max(1, Duration.between(LocalDateTime.now(), until).toMinutes() + 1);
+    }
+
+    /** La personne a prevenir : le membre lui-meme, ou celui qui occupe le poste. */
+    private static Membre titulaire(LockableAccount account) {
+        return account instanceof Poste poste ? poste.getMembre() : (Membre) account;
     }
 
     private void save(LockableAccount account) {

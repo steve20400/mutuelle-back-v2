@@ -3,6 +3,7 @@ package com.mutuelle.api.service;
 import com.mutuelle.api.entity.*;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
+import com.mutuelle.api.entity.IntitulePoste;
 import com.mutuelle.api.security.CurrentAccount;
 import com.mutuelle.api.repository.MembreRepository;
 import com.mutuelle.api.repository.ParametresGenerauxRepository;
@@ -40,6 +41,9 @@ public class VersementService {
     @Autowired
     private CurrentAccount currentAccount;
 
+    @Autowired
+    private NotificationEvents evenements;
+
     public Versement demanderInscription(String membreId, BigDecimal montant) {
         currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
@@ -69,8 +73,7 @@ public class VersementService {
 
         Versement saved = versementRepository.save(versement);
 
-        log.info("[NOTIFICATION - TRESORIER] Nouveau versement d'inscription créé en attente de validation pour le membre {} (ID: {}). Montant: {}",
-                membre.getCouriel(), membre.getId(), montant);
+        evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "inscription", montant);
 
         return saved;
     }
@@ -105,8 +108,7 @@ public class VersementService {
 
         Versement saved = versementRepository.save(versement);
 
-        log.info("[NOTIFICATION - TRESORIER] Nouveau versement de solidarité créé en attente de validation pour le membre {} (ID: {}). Montant: {}",
-                membre.getCouriel(), membre.getId(), montant);
+        evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "solidarite", montant);
 
         return saved;
     }
@@ -133,8 +135,7 @@ public class VersementService {
 
         Versement saved = versementRepository.save(versement);
 
-        log.info("[NOTIFICATION - TRESORIER] Nouveau versement d'épargne créé en attente de validation pour le membre {} (ID: {}). Montant: {}",
-                membre.getCouriel(), membre.getId(), montant);
+        evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "epargne", montant);
 
         return saved;
     }
@@ -170,6 +171,7 @@ public class VersementService {
 
         versement.setStatut(StatutVersement.accepte);
         Versement saved = versementRepository.save(versement);
+        evenements.demandeAcceptee(versement.getMembre(), versement.getRaison().name(), versement.getMontant());
 
         if (versement.getRaison() == RaisonVersement.inscription) {
             // Mettre à jour le champ 'dette_inscription' du membre en soustrayant le montant du versement
@@ -270,8 +272,7 @@ public class VersementService {
         versement.setStatut(StatutVersement.refuse);
         Versement saved = versementRepository.save(versement);
 
-        log.info("[NOTIFICATION - TRESORIER] Versement refusé pour le membre {}. Raison: {}, Montant: {}",
-                versement.getMembre().getCouriel(), versement.getRaison(), versement.getMontant());
+        evenements.demandeRefusee(versement.getMembre(), versement.getRaison().name(), versement.getMontant());
 
         return saved;
     }

@@ -52,6 +52,9 @@ public class SortieService {
     @Autowired
     private Messages messages;
 
+    @Autowired
+    private NotificationEvents evenements;
+
     public SoldeTotalResponse obtenirSoldeTotal(String membreId) {
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
@@ -156,6 +159,7 @@ public class SortieService {
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - CRÉATION] Nouvelle demande d'aide créée pour le membre {} (type: {}, montant: {}). Statut initial: {}",
                 membre.getCouriel(), typeAide, aideParam.getMontant(), saved.getStatut());
+        evenements.demandeRecue(IntitulePoste.SECRETAIRE_GENERAL, membre, "aide", aideParam.getMontant());
 
         return saved;
     }
@@ -260,6 +264,7 @@ public class SortieService {
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - CRÉATION PRÊT] Nouvelle demande de prêt créée pour le membre {} (montant: {}). Statut initial: {}",
                 membre.getCouriel(), montant, saved.getStatut());
+        evenements.demandeRecue(IntitulePoste.SECRETAIRE_GENERAL, membre, "pret", montant);
 
         return saved;
     }
@@ -297,6 +302,7 @@ public class SortieService {
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - CRÉATION RETRAIT] Nouvelle demande de retrait créée pour le membre {} (montant: {}). Statut initial: {}",
                 membre.getCouriel(), montant, saved.getStatut());
+        evenements.demandeRecue(IntitulePoste.SECRETAIRE_GENERAL, membre, "retrait", montant);
 
         return saved;
     }

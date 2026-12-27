@@ -63,6 +63,9 @@ public final class Routes {
     // -------------------------------------------------------------------------
     /** Flux d'événements (SSE) qui prévient les écrans ouverts d'un changement de données. */
     public static final String EVENTS = API + "/events";
+
+    /** Centre de notifications, téléphones enregistrés et préférences (tâche T8). */
+    public static final String NOTIFICATIONS = API + "/notifications";
     /** Horloge simulée, pour tester les échéances sans attendre. */
     public static final String SIMULATION = API + "/simulation";
 

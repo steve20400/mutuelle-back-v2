@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.mutuelle</groupId>
 	<artifactId>api</artifactId>
-	<version>1.12.2</version>
+	<version>1.13.0</version>
 	<name>api</name>
 	<description>API for Mutuelle application</description>
 	<url/>
@@ -122,6 +122,15 @@
 			<groupId>com.bucket4j</groupId>
 			<artifactId>bucket4j_jdk17-core</artifactId>
 			<version>8.14.0</version>
+		</dependency>
+		<!-- Notifications sur les telephones (tache T8). L'APK est assemble par Gradle
+		     dans GitHub Actions, sans compte Expo : on s'adresse donc directement a
+		     Firebase Cloud Messaging, passer par le service push d'Expo ajouterait une
+		     dependance inutile. Inerte tant qu'aucune cle n'est fournie. -->
+		<dependency>
+			<groupId>com.google.firebase</groupId>
+			<artifactId>firebase-admin</artifactId>
+			<version>9.9.0</version>
 		</dependency>
 	</dependencies>
 

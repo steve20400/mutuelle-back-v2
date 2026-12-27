@@ -11,7 +11,11 @@ import org.springframework.web.bind.annotation.*;
 
 import com.mutuelle.api.error.Messages;
 
+import com.mutuelle.api.service.ReminderScheduler;
+
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping(Routes.LOANS)
@@ -24,6 +28,9 @@ public class PretController {
     @Autowired
     private Messages messages;
 
+    @Autowired
+    private ReminderScheduler rappels;
+
     @GetMapping
     public ResponseEntity<List<Pret>> obtenirTousPrets() {
         return ResponseEntity.ok(remboursementService.obtenirTousPrets());
@@ -34,10 +41,17 @@ public class PretController {
         return ResponseEntity.ok(remboursementService.obtenirRemboursementsDuPret(id));
     }
 
+    /**
+     * Vérification des échéances, lancée à la main par le bureau. Elle déclenche aussi les
+     * rappels du jour (tâche T8), qui partent normalement tous les matins à 8 h : sans cela,
+     * on ne pourrait les montrer en démonstration qu'en attendant le lendemain.
+     */
     @PostMapping("/verifier-echeances")
     public ResponseEntity<?> verifierEcheances() {
         var result = remboursementService.verifierEcheancesEtNotifierDetail();
-        return ResponseEntity.ok(result);
+        Map<String, Object> corps = new LinkedHashMap<>(result);
+        corps.put("rappelsEnvoyes", rappels.declencherMaintenant());
+        return ResponseEntity.ok(corps);
     }
 
     @PostMapping("/{id}/appliquer-penalite")
