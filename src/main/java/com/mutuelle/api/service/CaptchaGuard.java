@@ -66,20 +66,10 @@ public class CaptchaGuard {
     }
 
     /**
-     * Même lecture que la limitation de débit : la dernière valeur de l'en-tête, la seule
-     * que notre propre mandataire ait écrite — voir {@code AuthRateLimitFilter} pour le
-     * détail. Cloudflare ne s'en sert que pour ses statistiques, mais une adresse inventée
-     * fausserait son appréciation.
+     * Adresse d'origine, résolue par Spring comme pour la limitation de débit. Cloudflare
+     * ne s'en sert que pour son appréciation, mais autant la lui donner juste.
      */
     private static String clientAddress(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            String[] hops = forwarded.split(",");
-            String last = hops[hops.length - 1].trim();
-            if (!last.isEmpty()) {
-                return last;
-            }
-        }
         return request.getRemoteAddr();
     }
 }

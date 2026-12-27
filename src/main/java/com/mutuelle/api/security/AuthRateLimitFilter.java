@@ -111,31 +111,23 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     /**
      * Adresse d'origine de la demande.
      *
-     * <p>L'hébergeur place un mandataire devant l'application : sans lire
-     * {@code X-Forwarded-For}, toutes les demandes paraîtraient venir de la même machine et
-     * la limitation bloquerait tout le monde d'un coup.</p>
+     * <p>C'est Spring qui la résout, grâce à {@code server.forward-headers-strategy=framework} :
+     * son filtre lit les en-têtes {@code X-Forwarded-*} posés par le mandataire de l'hébergeur
+     * et renseigne l'adresse d'origine. On ne l'interprète donc plus ici.</p>
      *
-     * <p><b>C'est la DERNIÈRE valeur de l'en-tête qui est retenue, et non la première.</b>
-     * L'en-tête est une liste à laquelle chaque mandataire ajoute, à droite, l'adresse d'où
-     * la demande lui est parvenue. Tout ce qui se trouve à gauche vient du client et peut
-     * donc être inventé : un script qui écrirait une fausse adresse différente à chaque
-     * essai obtiendrait un compteur neuf à chaque fois et ne serait jamais arrêté. La
-     * dernière valeur, elle, a été écrite par notre propre mandataire.</p>
+     * <p>Une première version analysait l'en-tête à la main. Elle ne fonctionnait pas en
+     * production : chaque demande tombait dans un compteur différent, et la limitation ne
+     * s'est jamais déclenchée, alors qu'elle se déclenchait en vérification automatique, où
+     * il n'y a pas de mandataire. Mieux vaut un mécanisme éprouvé qu'une lecture d'en-tête
+     * écrite à la main, dont on découvre qu'elle était fausse une fois en ligne.</p>
      *
-     * <p>Cela suppose <b>un seul</b> mandataire devant l'application, ce qui est le cas
-     * aujourd'hui. Si un second était ajouté — un service de protection devant l'hébergeur,
-     * par exemple — il faudrait remonter d'autant de crans, sans quoi on compterait l'adresse
-     * de ce service et non celle du visiteur.</p>
+     * <p>Cela suppose que le mandataire de l'hébergeur écrase l'en-tête reçu du client, ce
+     * qui est l'usage d'une plateforme de ce genre. S'il se contentait de l'allonger, un
+     * client pourrait annoncer une fausse adresse et obtenir un compteur neuf ; le
+     * verrouillage du compte, lui, resterait efficace, puisqu'il compte par compte et en
+     * base. Pour en avoir le cœur net, les journaux de l'hébergeur montrent l'en-tête reçu.</p>
      */
     private static String clientAddress(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            String[] hops = forwarded.split(",");
-            String last = hops[hops.length - 1].trim();
-            if (!last.isEmpty()) {
-                return last;
-            }
-        }
         return request.getRemoteAddr();
     }
 
