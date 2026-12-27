@@ -77,6 +77,20 @@ public class DataChangeNotifier {
         emitter.onCompletion(() -> abonnements.remove(abonnement));
         emitter.onTimeout(() -> abonnements.remove(abonnement));
         emitter.onError(ex -> abonnements.remove(abonnement));
+
+        // Un premier battement, tout de suite. Sans lui, le serveur n'écrit rien tant qu'un
+        // événement ne survient pas : les en-têtes de la réponse ne partent donc pas, et le
+        // client reste devant une connexion qui paraît muette — jusqu'à trente secondes, le
+        // temps du battement suivant. C'est aussi ce qui permet à l'application de savoir que
+        // son abonnement est bien ouvert, et de remettre à zéro son délai de reconnexion.
+        try {
+            emitter.send(SseEmitter.event().name("ping").data("ok"));
+        } catch (IOException | IllegalStateException e) {
+            abonnements.remove(abonnement);
+            emitter.completeWithError(e);
+            return emitter;
+        }
+
         log.debug("[TEMPS REEL] Nouvel abonnement (membre {}, bureau {}) : {} au total",
                 membreId, bureau, abonnements.size());
         return emitter;
