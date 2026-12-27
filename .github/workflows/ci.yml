@@ -321,6 +321,57 @@ jobs:
             -d "{\"membreId\":\"$member_id\",\"montant\":\"abc\"}" $API/api/versements/epargne)
           check "« abc » : montant illisible" AMOUNT_INVALID_FORMAT "$(echo "$lettres" | jq -r '.code // empty')"
 
+          # --- Tache T8 : notifications ---
+          NOTIF=$API/api/notifications
+          # Le centre de notifications est deja rempli : les demandes d'epargne envoyees
+          # plus haut ont prevenu le tresorier, et leur validation a prevenu le membre.
+          tresor=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"tresorier@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration | jq -r '.token // empty')
+          recues=$(curl -s -H "Authorization: Bearer $tresor" "$NOTIF?taille=50")
+          check "le tresorier a recu des demandes" true \
+            "$(echo "$recues" | jq -r '[.notifications[] | select(.type == "DEMANDE_RECUE")] | length > 0')"
+          check "la notification porte un titre compose" true \
+            "$(echo "$recues" | jq -r '[.notifications[] | select(.titre != null and .titre != "")] | length > 0')"
+          check "la notification porte l'ecran a ouvrir" true \
+            "$(echo "$recues" | jq -r '[.notifications[] | select(.route != null)] | length > 0')"
+          check "non lues comptees" true "$(echo "$recues" | jq -r '.nonLues > 0')"
+          # Le texte suit la langue demandee, comme le reste (tache T2).
+          titre_en=$(curl -s -H "Authorization: Bearer $tresor" -H 'Accept-Language: en' "$NOTIF?taille=1" | jq -r '.notifications[0].titre // empty')
+          check "notification lisible en anglais" true \
+            "$([ -n "$titre_en" ] && [ "$titre_en" != "null" ] && echo true || echo false)"
+          premiere=$(echo "$recues" | jq -r '.notifications[0].id')
+          check "marquer une notification lue" 204 \
+            "$(http_status -X POST -H "Authorization: Bearer $tresor" $NOTIF/$premiere/read)"
+          check "elle est bien lue" true \
+            "$(curl -s -H "Authorization: Bearer $tresor" "$NOTIF?taille=50" | jq -r --arg id "$premiere" '[.notifications[] | select(.id == $id)][0].lue')"
+          # On ne lit pas les notifications d'un autre : la route ne prend aucun identifiant.
+          check "le membre ne voit pas celles du tresorier" true \
+            "$(curl -s -H "Authorization: Bearer $member_token" "$NOTIF?taille=50" | jq -r --arg id "$premiere" '[.notifications[] | select(.id == $id)] | length == 0')"
+          check "notification d'un autre : refus de la marquer lue" NOTIFICATION_NOT_FOUND \
+            "$(curl -s -X POST -H "Authorization: Bearer $member_token" $NOTIF/$premiere/read | jq -r '.code // empty')"
+          # Telephones et preferences
+          check "enregistrer un telephone" 204 \
+            "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d '{"jeton":"jeton-de-verification","plateforme":"android","langue":"fr"}' $NOTIF/devices)"
+          check "reenregistrer le meme telephone" 204 \
+            "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d '{"jeton":"jeton-de-verification","plateforme":"android","langue":"fr"}' $NOTIF/devices)"
+          check "oublier le telephone" 204 \
+            "$(http_status -X DELETE -H "Authorization: Bearer $member_token" $NOTIF/devices/jeton-de-verification)"
+          check "preferences : un reglage par type" 8 \
+            "$(curl -s -H "Authorization: Bearer $member_token" $NOTIF/preferences | jq 'length')"
+          check "preferences : envoi actif par defaut" true \
+            "$(curl -s -H "Authorization: Bearer $member_token" $NOTIF/preferences | jq -r '.[0].push')"
+          check "couper un type de notification" 204 \
+            "$(http_status -X PUT -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d '{"type":"DEMANDE_ACCEPTEE","push":false,"son":"mutuelle-bell"}' $NOTIF/preferences)"
+          check "le reglage est retenu" false \
+            "$(curl -s -H "Authorization: Bearer $member_token" $NOTIF/preferences | jq -r '[.[] | select(.type == "DEMANDE_ACCEPTEE")][0].push')"
+          check "son inconnu refuse" VALIDATION_FAILED \
+            "$(curl -s -X PUT -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d '{"type":"DEMANDE_ACCEPTEE","son":"sirene"}' $NOTIF/preferences | jq -r '.code // empty')"
+          check "rien sans jeton de connexion" 401 "$(http_status $NOTIF)"
+
           # --- Tache T4 : code secret du compte, verifie par le serveur ---
           PIN=$API/api/auth/pin
           pin_post() { curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' -d "$2" "$1"; }

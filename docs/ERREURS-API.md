@@ -56,7 +56,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-52 codes.
+53 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
@@ -105,6 +105,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `LOAN_NOT_FOUND` | 404 | Cet emprunt n'existe pas. |
 | `REPAYMENT_NOT_FOUND` | 404 | Ce remboursement n'existe pas. |
 | `AID_TYPE_NOT_FOUND` | 404 | Ce type d'aide n'existe pas. |
+| `NOTIFICATION_NOT_FOUND` | 404 | Cette notification n'existe pas. |
 | `POSITION_VACANT` | 404 | Aucun membre n'occupe ce poste. |
 | `ROUTE_NOT_FOUND` | 404 | Cette page n'existe pas. |
 | `VALIDATION_FAILED` | 400 | Certains champs sont incorrects. Corrigez-les puis recommencez. |

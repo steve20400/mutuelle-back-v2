@@ -117,6 +117,7 @@ public enum ErrorCode {
     LOAN_NOT_FOUND(HttpStatus.NOT_FOUND),
     REPAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),
     AID_TYPE_NOT_FOUND(HttpStatus.NOT_FOUND),
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND),
     POSITION_VACANT(HttpStatus.NOT_FOUND),
     /** Adresse inconnue : renvoyée dans la même forme que le reste, et non en page HTML. */
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND),
