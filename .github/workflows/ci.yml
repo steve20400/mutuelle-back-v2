@@ -604,6 +604,9 @@ jobs:
           # --- Tache T12 : flux temps reel cible ---
           FLUX="$API/api/events/stream"
           check "flux sans jeton refuse" 401 "$(http_status $FLUX)"
+          # Le flux reste ouvert : curl s'arrete sur sa limite de temps, mais le code HTTP
+          # de la reponse est bien celui de l'ouverture.
+          check "flux avec jeton accepte" 200 "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$FLUX?access_token=$tresor")"
           # Le jeton voyage en parametre d'adresse pour ce seul flux : l'interface EventSource
           # des navigateurs ne sait pas envoyer d'en-tete.
           autre=$(curl -s -H 'Content-Type: application/json' \
@@ -625,6 +628,9 @@ jobs:
           # On n'attend QUE ces trois curl : un « wait » sans argument attendrait aussi le
           # serveur lance en arriere-plan, et l'etape resterait bloquee jusqu'a sa limite.
           for pid in $flux_pids; do wait "$pid" || true; done
+          echo "--- debut de flux_bureau.txt ---"; head -c 400 flux_bureau.txt; echo
+          echo "--- debut de flux_membre.txt ---"; head -c 400 flux_membre.txt; echo
+          echo "--- debut de flux_autre.txt ---";  head -c 400 flux_autre.txt;  echo
           check "le bureau recoit l'evenement" 1 \
             "$(grep -c 'PAYMENT_REQUESTED' flux_bureau.txt || true)"
           check "le membre concerne le recoit aussi" 1 \
