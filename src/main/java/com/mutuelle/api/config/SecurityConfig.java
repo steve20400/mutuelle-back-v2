@@ -21,6 +21,7 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 
 import com.mutuelle.api.error.SecurityErrorWriter;
 import com.mutuelle.api.security.PinStepUpFilter;
+import com.mutuelle.api.security.TokenVersionFilter;
 
 import java.util.Arrays;
 import java.util.Set;
@@ -39,7 +40,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProperties properties,
                                                    JwtDecoder jwtDecoder,
                                                    SecurityErrorWriter errorWriter,
-                                                   PinStepUpFilter pinStepUpFilter) throws Exception {
+                                                   PinStepUpFilter pinStepUpFilter,
+                                                   TokenVersionFilter tokenVersionFilter) throws Exception {
         http
             .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf.disable());
@@ -56,6 +58,12 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST,
                         Routes.AUTH + "/login-membre", Routes.AUTH + "/login-administration", Routes.AUTH + "/refresh").permitAll()
+                // Mot de passe oublié (tâche T10) : qui a oublié son mot de passe ne peut pas
+                // se connecter pour le dire. Ces deux routes sont limitées par adresse
+                // (AuthRateLimitFilter), par compte (trois demandes par heure) et par code
+                // (cinq essais), et ne révèlent jamais si un compte existe.
+                .requestMatchers(HttpMethod.POST,
+                        Routes.AUTH + "/password/forgot", Routes.AUTH + "/password/reset").permitAll()
                 .requestMatchers(Routes.HELLO, "/error", Routes.SWAGGER_UI, Routes.SWAGGER_PAGE, Routes.OPENAPI).permitAll()
                 // Page du contrôle anti-robot : elle s'affiche avant toute connexion (T7).
                 .requestMatchers(HttpMethod.GET, Routes.CAPTCHA).permitAll()
@@ -65,6 +73,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, Routes.MEMBERS).hasRole(SG)
                 .requestMatchers(HttpMethod.GET, Routes.MEMBERS).hasAnyRole(BOARD)
                 .requestMatchers(HttpMethod.POST, Routes.MEMBERS + "/{membreId}/modifier-mot-de-passe").access(ownerOr())
+                // Mot de passe provisoire : le secrétaire général seul (tâche T10). La règle est
+                // posée avant celle de « /{membreId}/** », qui laisserait passer tout le bureau
+                // et le membre lui-même.
+                .requestMatchers(HttpMethod.POST, Routes.MEMBERS + "/{membreId}/reinitialiser-mot-de-passe").hasRole(SG)
                 .requestMatchers(HttpMethod.PUT, Routes.MEMBERS + "/{membreId}").access(ownerOr(SG))
                 .requestMatchers(Routes.MEMBERS + "/{membreId}", Routes.MEMBERS + "/{membreId}/**").access(ownerOr(BOARD))
                 .requestMatchers(HttpMethod.GET, Routes.PAYMENTS + "/membre/{membreId}").access(ownerOr(BOARD))
@@ -105,7 +117,12 @@ public class SecurityConfig {
             // Après l'authentification, et seulement si le jeton est exigé : le code secret
             // avant une opération d'argent (tâche T5). Le filtre a besoin de savoir qui est
             // connecté, il vient donc après la lecture du jeton.
-            .addFilterAfter(pinStepUpFilter, BearerTokenAuthenticationFilter.class);
+            // Dans l'ordre, après la lecture du jeton : d'abord refuser les jetons délivrés
+            // avant le dernier changement de mot de passe (tâche T10), ensuite réclamer le code
+            // secret sur les opérations d'argent (tâche T5). Une session fermée doit l'être
+            // avant tout le reste.
+            .addFilterAfter(tokenVersionFilter, BearerTokenAuthenticationFilter.class)
+            .addFilterAfter(pinStepUpFilter, TokenVersionFilter.class);
         return http.build();
     }
 

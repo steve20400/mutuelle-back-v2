@@ -349,6 +349,134 @@ jobs:
           check "aucun modele de courriel illisible" 0 \
             "$(grep -c 'Modele .* illisible' security.log || true)"
 
+          # --- Tache T10 : changement, oubli et reinitialisation du mot de passe ---
+          MDP=$API/api/auth/password
+          # Un compte dedie : les verifications ferment ses sessions, et doivent donc ne pas
+          # toucher aux jetons utilises par le reste de l'etape.
+          t10_id=$(curl -s -H "Authorization: Bearer $sg_token" -H 'Content-Type: application/json' \
+            -d '{"nom":"Ndzana","prenom":"Yves","couriel":"yves.ndzana@ci.test","telephone":"699000010"}' \
+            $API/api/membres | jq -r '.id')
+          t10_connexion=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"yves.ndzana@ci.test","password":"MonMot2Passe!"}' $API/api/auth/login-membre)
+          t10_token=$(echo "$t10_connexion" | jq -r '.token // empty')
+          t10_refresh=$(echo "$t10_connexion" | jq -r '.refreshToken // empty')
+          # Le mot de passe donne a la creation est le meme pour tout le monde et publie dans
+          # le code de l'application : le compte doit annoncer qu'il reste a changer.
+          check "compte neuf : mot de passe a changer" true \
+            "$(echo "$t10_connexion" | jq -r '.data.doitChangerMotDePasse')"
+
+          # Regles du mot de passe : elles valent sur toutes les routes qui en ecrivent un,
+          # y compris la route d'activation anterieure a cette tache.
+          regle() { curl -s -X POST -H "Authorization: Bearer $t10_token" -H 'Content-Type: application/json' \
+            -d "{\"ancienMotDePasse\":\"MonMot2Passe!\",\"nouveauMotDePasse\":\"$1\"}" \
+            $API/api/membres/$t10_id/modifier-mot-de-passe | jq -r '.code // empty'; }
+          check "mot de passe trop court" PASSWORD_TOO_SHORT "$(regle 'Abc12')"
+          check "mot de passe parmi les plus courants" PASSWORD_TOO_COMMON "$(regle 'password1')"
+          check "mot de passe contenant le nom" PASSWORD_CONTAINS_NAME "$(regle 'ndzana2026')"
+          check "mot de passe identique a l ancien" PASSWORD_SAME_AS_OLD "$(regle 'MonMot2Passe!')"
+          # 73 caracteres : au-dela de 72 octets, BCrypt tronque sans prevenir, et deux mots de
+          # passe differents ouvriraient le meme compte.
+          check "mot de passe trop long" PASSWORD_TOO_LONG "$(regle "$(printf 'A%.0s' $(seq 1 73))")"
+          check "mot de passe correct accepte" 200 \
+            "$(http_status -X POST -H "Authorization: Bearer $t10_token" -H 'Content-Type: application/json' \
+               -d '{"ancienMotDePasse":"MonMot2Passe!","nouveauMotDePasse":"Tontine4Gi2026"}' \
+               $API/api/membres/$t10_id/modifier-mot-de-passe)"
+
+          # Le coeur de la tache : un mot de passe change ferme les sessions ouvertes ailleurs.
+          # Sans ce controle, celui qui connaissait l ancien restait connecte indefiniment.
+          caduc=$(curl -s -w '\n%{http_code}' -H "Authorization: Bearer $t10_token" $API/api/membres/$t10_id)
+          check "ancien jeton refuse apres le changement" 401 "$(echo "$caduc" | tail -1)"
+          check "ancien jeton : code renvoye" SESSION_REVOKED "$(echo "$caduc" | sed '$d' | jq -r '.code // empty')"
+          # Et le renouvellement aussi : sinon il suffirait d en demander un neuf pour rester
+          # connecte des mois avec un jeton vole.
+          check "renouvellement refuse apres le changement" 401 \
+            "$(http_status -X POST -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$t10_refresh\"}" $API/api/auth/refresh)"
+          t10_token=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"yves.ndzana@ci.test","password":"Tontine4Gi2026"}' $API/api/auth/login-membre | jq -r '.token // empty')
+          check "connexion avec le nouveau mot de passe" true "$([ -n "$t10_token" ] && echo true || echo false)"
+
+          # Changement en deux temps par le titulaire : mot de passe actuel, puis code recu.
+          check "mot de passe actuel faux refuse" WRONG_CURRENT_PASSWORD \
+            "$(curl -s -X POST -H "Authorization: Bearer $t10_token" -H 'Content-Type: application/json' \
+               -d '{"motDePasseActuel":"PasLeBon2026"}' $MDP/change-request | jq -r '.code // empty')"
+          # L adresse de ce compte n est pas confirmee : aucun code ne peut y etre envoye.
+          check "adresse non confirmee : pas de code" EMAIL_NOT_VERIFIED \
+            "$(curl -s -X POST -H "Authorization: Bearer $t10_token" -H 'Content-Type: application/json' \
+               -d '{"motDePasseActuel":"Tontine4Gi2026"}' $MDP/change-request | jq -r '.code // empty')"
+          # Sandrine, elle, a une adresse confirmee par le jeu d essai.
+          sandrine=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"sandrine.abega@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre | jq -r '.token // empty')
+          check "demande de changement : code envoye" 200 \
+            "$(http_status -X POST -H "Authorization: Bearer $sandrine" -H 'Content-Type: application/json' \
+               -d '{"motDePasseActuel":"Test2026!"}' $MDP/change-request)"
+          check "courriel de changement compose" true \
+            "$(grep -cF 'Votre code pour changer de mot de passe' security.log | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          check "code faux au changement" CODE_INVALID \
+            "$(curl -s -X POST -H "Authorization: Bearer $sandrine" -H 'Content-Type: application/json' \
+               -d '{"code":"000000","nouveauMotDePasse":"Tontine4Gi2026"}' $MDP/change-confirm | jq -r '.code // empty')"
+          # Trois demandes par heure et par compte : le quota protege la boite aux lettres.
+          curl -s -o /dev/null -X POST -H "Authorization: Bearer $sandrine" -H 'Content-Type: application/json' \
+            -d '{"motDePasseActuel":"Test2026!"}' $MDP/change-request
+          curl -s -o /dev/null -X POST -H "Authorization: Bearer $sandrine" -H 'Content-Type: application/json' \
+            -d '{"motDePasseActuel":"Test2026!"}' $MDP/change-request
+          check "quota de codes atteint" TOO_MANY_CODE_REQUESTS \
+            "$(curl -s -X POST -H "Authorization: Bearer $sandrine" -H 'Content-Type: application/json' \
+               -d '{"motDePasseActuel":"Test2026!"}' $MDP/change-request | jq -r '.code // empty')"
+
+          # Mot de passe oublie : la reponse doit etre RIGOUREUSEMENT la meme, que le compte
+          # existe ou non. Toute difference donnerait a qui essaie des adresses au hasard la
+          # liste de celles qui sont inscrites, c est-a-dire la liste des membres.
+          oubli_connu=$(curl -s -X POST -H 'Content-Type: application/json' \
+            -d '{"login":"sandrine.abega@mutuelle.test"}' $MDP/forgot)
+          oubli_inconnu=$(curl -s -X POST -H 'Content-Type: application/json' \
+            -d '{"login":"personne.du.tout@ci.test"}' $MDP/forgot)
+          check "oubli sur un compte connu" 200 \
+            "$(http_status -X POST -H 'Content-Type: application/json' -d '{"login":"sandrine.abega@mutuelle.test"}' $MDP/forgot)"
+          check "oubli sur un compte inconnu" 200 \
+            "$(http_status -X POST -H 'Content-Type: application/json' -d '{"login":"personne.du.tout@ci.test"}' $MDP/forgot)"
+          check "reponse identique dans les deux cas" true \
+            "$([ "$oubli_connu" = "$oubli_inconnu" ] && echo true || echo false)"
+          check "courriel d oubli compose" true \
+            "$(grep -cF 'Votre code pour retrouver votre mot de passe' security.log | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          # Le code n est jamais renvoye : il n existe qu en empreinte et dans le courriel.
+          check "le code n est pas dans la reponse" true \
+            "$(echo "$oubli_connu" | grep -c -E '[0-9]{6}' | sed 's/^0$/true/;s/^[1-9].*/false/')"
+          check "oubli sans jeton : route ouverte" 200 \
+            "$(http_status -X POST -H 'Content-Type: application/json' -d '{"login":"yves.ndzana@ci.test"}' $MDP/forgot)"
+          check "code faux a la reinitialisation" CODE_INVALID \
+            "$(curl -s -X POST -H 'Content-Type: application/json' \
+               -d '{"login":"sandrine.abega@mutuelle.test","code":"000000","nouveauMotDePasse":"Tontine4Gi2026"}' \
+               $MDP/reset | jq -r '.code // empty')"
+          # Un compte sans code en cours ne doit pas reveler qu il existe par un message
+          # different : les deux repondent la meme chose.
+          check "reinitialisation sans code demande" CODE_NOT_REQUESTED \
+            "$(curl -s -X POST -H 'Content-Type: application/json' \
+               -d '{"login":"personne.du.tout@ci.test","code":"000000","nouveauMotDePasse":"Tontine4Gi2026"}' \
+               $MDP/reset | jq -r '.code // empty')"
+
+          # Mot de passe provisoire attribue par le secretaire general : la porte des membres
+          # sans adresse confirmee, qui ne peuvent recevoir aucun code.
+          check "un membre ne peut pas reinitialiser" 403 \
+            "$(http_status -X POST -H "Authorization: Bearer $t10_token" $API/api/membres/$t10_id/reinitialiser-mot-de-passe)"
+          # Reserve au secretaire general, et non a tout le bureau : la regle est posee avant
+          # celle de « /{membreId}/** », qui laisserait passer le tresorier et le membre.
+          tresorier_token=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"tresorier@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration | jq -r '.token // empty')
+          check "le tresorier ne peut pas non plus" 403 \
+            "$(http_status -X POST -H "Authorization: Bearer $tresorier_token" $API/api/membres/$t10_id/reinitialiser-mot-de-passe)"
+          provisoire=$(curl -s -X POST -H "Authorization: Bearer $sg_token" $API/api/membres/$t10_id/reinitialiser-mot-de-passe)
+          mdp_provisoire=$(echo "$provisoire" | jq -r '.motDePasseProvisoire // empty')
+          check "le bureau obtient un mot de passe provisoire" true \
+            "$([ ${#mdp_provisoire} -ge 12 ] && echo true || echo false)"
+          check "jeton du membre refuse apres la reinitialisation" 401 \
+            "$(http_status -H "Authorization: Bearer $t10_token" $API/api/membres/$t10_id)"
+          reconnexion=$(curl -s -H 'Content-Type: application/json' \
+            -d "{\"login\":\"yves.ndzana@ci.test\",\"password\":\"$mdp_provisoire\"}" $API/api/auth/login-membre)
+          check "connexion avec le mot de passe provisoire" true \
+            "$(echo "$reconnexion" | jq -r '(.token | length) > 0')"
+          check "provisoire : le compte doit le changer" true \
+            "$(echo "$reconnexion" | jq -r '.data.doitChangerMotDePasse')"
+
           # --- Tache T8 : notifications ---
           NOTIF=$API/api/notifications
           # Le centre de notifications est deja rempli : les demandes d'epargne envoyees

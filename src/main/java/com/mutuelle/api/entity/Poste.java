@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Poste implements PinHolder, LockableAccount {
+public class Poste implements PinHolder, LockableAccount, PasswordAccount {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -83,6 +83,23 @@ public class Poste implements PinHolder, LockableAccount {
     @Column(name = "pin_locked_until")
     private LocalDateTime pinLockedUntil;
 
+    // --- Sessions et mot de passe provisoire (tâche T10) ---------------------
+
+    /**
+     * Numéro recopié dans chaque jeton délivré. L'incrémenter rend caducs d'un coup tous
+     * les jetons déjà en circulation : c'est ce qui ferme réellement les sessions ouvertes
+     * sur les autres téléphones quand le mot de passe change.
+     */
+    @JsonIgnore
+    @Column(name = "version_jeton", nullable = false)
+    @Builder.Default
+    private Integer versionJeton = 0;
+
+    /** Mot de passe provisoire : à changer à la prochaine connexion. */
+    @Column(name = "doit_changer_mot_de_passe", nullable = false)
+    @Builder.Default
+    private Boolean doitChangerMotDePasse = false;
+
     // --- Verrouillage de la connexion (tâche T7) -----------------------------
 
     @JsonIgnore
@@ -98,5 +115,19 @@ public class Poste implements PinHolder, LockableAccount {
     @Override
     public String getLoginName() {
         return login;
+    }
+
+    /** {@inheritDoc} Un compte du bureau se range sous POSTE. */
+    @Override
+    @JsonIgnore
+    public TypeCompte getTypeCompte() {
+        return TypeCompte.POSTE;
+    }
+
+    /** {@inheritDoc} Pour un poste, on écrit au membre qui l'occupe. */
+    @Override
+    @JsonIgnore
+    public Membre getTitulaire() {
+        return membre;
     }
 }

@@ -45,4 +45,12 @@ public interface MembreRepository extends JpaRepository<Membre, String> {
                 END
             """)
     void recalculerEtatApresOuvertureExercice();
+
+    /**
+     * Version du jeton en vigueur, lue seule (tâche T10). Le filtre qui refuse les jetons
+     * caducs s'exécute à chaque demande authentifiée : il lit une colonne sur la clé primaire,
+     * et jamais l'entité entière avec ses relations.
+     */
+    @Query("SELECT c.versionJeton FROM Membre c WHERE c.id = :id")
+    Optional<Integer> versionJetonDe(@Param("id") String id);
 }

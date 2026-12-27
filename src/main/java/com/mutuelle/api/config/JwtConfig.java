@@ -43,6 +43,27 @@ public class JwtConfig {
      */
     public static final String PIN_USAGE = "pin";
 
+    /**
+     * Revendication qui porte la génération du mot de passe du compte (tâche T10).
+     *
+     * <p>Le numéro est recopié dans chaque jeton délivré et comparé à celui de la base à chaque
+     * demande. Changer de mot de passe l'incrémente, et tous les jetons déjà en circulation
+     * deviennent caducs d'un coup, sur tous les téléphones. Sans cela, changer son mot de passe
+     * ne fermait aucune session.</p>
+     */
+    public static final String TOKEN_VERSION_CLAIM = "versionJeton";
+
+    /**
+     * Génération portée par ce jeton. Un jeton délivré avant la tâche T10 n'a pas la
+     * revendication : il vaut alors zéro, c'est-à-dire la valeur par défaut en base, et reste
+     * donc valable jusqu'au premier changement de mot de passe. C'est volontaire — refuser ces
+     * jetons déconnecterait tout le monde au déploiement, sans rien protéger de plus.
+     */
+    public static int tokenVersion(Jwt jwt) {
+        Object valeur = jwt.getClaim(TOKEN_VERSION_CLAIM);
+        return valeur instanceof Number nombre ? nombre.intValue() : 0;
+    }
+
     @Bean
     public SecretKey jwtKey(JwtProperties properties) {
         byte[] keyBytes;
