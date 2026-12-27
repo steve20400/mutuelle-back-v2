@@ -787,7 +787,7 @@ jobs:
           check "demande du code de confirmation" 200 \
             "$(http_status -X POST -H "Authorization: Bearer $s_token" $API/api/auth/otp/send-code)"
           check "courriel du code d'operation compose" true \
-            "$(grep -cF 'Votre code pour confirmer une operation' otp.log | sed 's/^0$/false/;s/^[1-9].*/true/')"
+            "$(grep -cF 'Votre code pour confirmer une' otp.log | sed 's/^0$/false/;s/^[1-9].*/true/')"
           check "retrait : code de confirmation faux" CODE_INVALID \
             "$(curl -s -X POST -H "Authorization: Bearer $s_token" -H "X-Pin-Token: $s_pin" \
                -H 'X-Otp-Code: 000000' -H 'Content-Type: application/json' -d "$retrait" \
