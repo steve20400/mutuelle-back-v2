@@ -65,11 +65,20 @@ public class CaptchaGuard {
         return account.getFailedLoginAttempts() != null && account.getFailedLoginAttempts() > 0;
     }
 
-    /** Même lecture que la limitation de débit : l'hébergeur place un mandataire devant nous. */
+    /**
+     * Même lecture que la limitation de débit : la dernière valeur de l'en-tête, la seule
+     * que notre propre mandataire ait écrite — voir {@code AuthRateLimitFilter} pour le
+     * détail. Cloudflare ne s'en sert que pour ses statistiques, mais une adresse inventée
+     * fausserait son appréciation.
+     */
     private static String clientAddress(HttpServletRequest request) {
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
+            String[] hops = forwarded.split(",");
+            String last = hops[hops.length - 1].trim();
+            if (!last.isEmpty()) {
+                return last;
+            }
         }
         return request.getRemoteAddr();
     }

@@ -542,6 +542,13 @@ jobs:
             "$(echo "$sixieme" | jq -r '(.params.seconds // 0) > 0')"
           # Une autre adresse n'est pas penalisee par la premiere.
           check "une autre adresse n'est pas bloquee" 401 "$(essai 203.0.113.11 inconnu@ci.test faux)"
+          # Une fausse adresse ecrite A GAUCHE par le client ne doit pas donner un compteur
+          # neuf : seule la derniere valeur, ecrite par le mandataire, fait foi. Sans cela,
+          # un script changeant de fausse adresse a chaque essai ne serait jamais arrete.
+          usurpe=$(curl -s -X POST -H 'X-Forwarded-For: 198.51.100.1, 203.0.113.10' \
+            -H 'Content-Type: application/json' \
+            -d '{"login":"inconnu7@ci.test","password":"faux"}' $API/api/auth/login-membre)
+          check "fausse adresse du client ignoree" TOO_MANY_ATTEMPTS "$(echo "$usurpe" | jq -r '.code // empty')"
 
           # --- 2. Verrouillage du compte apres cinq mots de passe faux ------------------
           # Adresse distincte pour que la limitation ne masque pas le verrouillage.
