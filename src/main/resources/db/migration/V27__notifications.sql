@@ -12,7 +12,9 @@
 -- personne, et le contrat de l'API est en français (décision déjà prise pour
 -- langue_preferee en V23 et les bornes de montants en V25).
 --
--- « type_compte » vaut 'membre' ou 'poste' : les deux sortes de comptes se
+-- « type_compte » vaut 'MEMBRE' ou 'POSTE', en majuscules comme les autres
+-- énumérations du schéma (intitule des postes, statuts) : c'est le nom de la
+-- constante que Hibernate écrit. Les deux sortes de comptes se
 -- connectent séparément, et un téléphone peut servir aux deux.
 -- =============================================================================
 
@@ -31,7 +33,7 @@ CREATE TABLE jetons_appareils (
     -- autre compte, c'est que le téléphone a changé de main, et l'ancien lien
     -- doit disparaître plutôt que de recevoir les notifications de quelqu'un d'autre.
     CONSTRAINT uq_jetons_appareils_jeton UNIQUE (jeton),
-    CONSTRAINT chk_jetons_appareils_type CHECK (type_compte IN ('membre', 'poste')),
+    CONSTRAINT chk_jetons_appareils_type CHECK (type_compte IN ('MEMBRE', 'POSTE')),
     CONSTRAINT chk_jetons_appareils_langue CHECK (langue IN ('fr', 'en'))
 );
 CREATE INDEX idx_jetons_appareils_compte ON jetons_appareils (type_compte, compte_id);
@@ -50,7 +52,7 @@ CREATE TABLE notifications (
     date_creation TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     date_lecture  TIMESTAMP,
     CONSTRAINT pk_notifications PRIMARY KEY (id),
-    CONSTRAINT chk_notifications_type_compte CHECK (type_compte IN ('membre', 'poste'))
+    CONSTRAINT chk_notifications_type_compte CHECK (type_compte IN ('MEMBRE', 'POSTE'))
 );
 CREATE INDEX idx_notifications_compte ON notifications (type_compte, compte_id, date_creation DESC);
 
@@ -63,7 +65,7 @@ CREATE TABLE preferences_notifications (
     courriel    BOOLEAN     NOT NULL DEFAULT FALSE,
     son         VARCHAR(30) NOT NULL DEFAULT 'mutuelle-default',
     CONSTRAINT pk_preferences_notifications PRIMARY KEY (type_compte, compte_id, type),
-    CONSTRAINT chk_preferences_type_compte CHECK (type_compte IN ('membre', 'poste'))
+    CONSTRAINT chk_preferences_type_compte CHECK (type_compte IN ('MEMBRE', 'POSTE'))
 );
 
 -- Rappels déjà envoyés, pour ne pas les répéter --------------------------------

@@ -112,7 +112,7 @@ public class NotificationService {
 
         if (!envoyerPush) {
             log.info("[NOTIFICATIONS] {} enregistree pour {} {}, envoi refuse par la preference",
-                    type, typeCompte.code(), compteId);
+                    type, typeCompte, compteId);
             return;
         }
 
