@@ -21,6 +21,14 @@ public class MembreService {
 
     private static final Logger log = LoggerFactory.getLogger(MembreService.class);
 
+    /**
+     * Mot de passe donné à tout compte créé par le secrétaire général, et affiché par
+     * l'application mobile au moment de la création ({@code TEMPORARY_PASSWORD} de son
+     * code source). Il est identique pour tout le monde : il ne vaut que le temps de la
+     * première connexion.
+     */
+    public static final String MOT_DE_PASSE_PROVISOIRE = "MonMot2Passe!";
+
     @Autowired
     private MembreRepository membreRepository;
 
@@ -35,6 +43,12 @@ public class MembreService {
 
     @Autowired
     private LoginAttemptService loginAttemptService;
+
+    @Autowired
+    private PasswordChangeService passwordChangeService;
+
+    @Autowired
+    private PasswordPolicy passwordPolicy;
 
     public List<Membre> getAllMembres() {
         return membreRepository.findAll();
@@ -81,7 +95,10 @@ public class MembreService {
         existing.setPhoto(updated.getPhoto());
         
         if (updated.getMotDePasse() != null && !updated.getMotDePasse().trim().isEmpty()) {
-            existing.setMotDePasse(passwordService.encode(updated.getMotDePasse()));
+            // Même chemin que les routes du mot de passe (tâche T10) : règles vérifiées,
+            // sessions fermées, titulaire averti. L'enregistrement reste celui de cette
+            // méthode, un peu plus bas, et il n'y en a qu'un.
+            passwordChangeService.preparerNouveauMotDePasse(existing, updated.getMotDePasse());
         }
         
         return membreRepository.save(existing);
@@ -91,6 +108,9 @@ public class MembreService {
         if (membre.getMotDePasse() == null || membre.getMotDePasse().trim().isEmpty()) {
             throw new BusinessException(ErrorCode.PASSWORD_REQUIRED);
         }
+        // Règles du mot de passe à la création aussi (tâche T10) : le nom du titulaire
+        // n'est pas encore relu en base, seules la longueur et la banalité sont vérifiées.
+        passwordPolicy.verifier(membre.getMotDePasse(), null);
         membre.setMotDePasse(passwordService.encode(membre.getMotDePasse()));
 
         if (membre.getDetteInscription() == null) {
@@ -141,12 +161,22 @@ public class MembreService {
                 .detteSolidarite(solidarityDebt)
                 .build();
 
-        String clearPassword = "MonMot2Passe!";
-        membre.setMotDePasse(passwordService.encode(clearPassword));
+        // Mot de passe provisoire commun, que l'application affiche au secrétaire général.
+        // Il ne protège rien : il est le même pour tout le monde et publié dans le code de
+        // l'application mobile. Le membre doit le remplacer à sa première connexion, ce que
+        // « doitChangerMotDePasse » dit à l'application (tâche T10) ; tant qu'il ne l'a pas
+        // fait, n'importe qui connaissant son adresse peut entrer dans son compte.
+        // La fiche T10 propose de le remplacer par un mot de passe provisoire tiré au sort,
+        // comme le fait déjà /membres/{id}/reinitialiser-mot-de-passe.
+        membre.setMotDePasse(passwordService.encode(MOT_DE_PASSE_PROVISOIRE));
+        membre.setDoitChangerMotDePasse(true);
 
         Membre saved = membreRepository.save(membre);
 
-        log.info("[SG - Enregistrement Membre] Identifiants générés pour {} : mot de passe = {}", request.getCouriel(), clearPassword);
+        // Le mot de passe n'est plus écrit dans les journaux : il y restait lisible par qui
+        // accède à l'hébergement, alors qu'il ouvre un compte tant qu'il n'a pas été changé.
+        log.info("[SG - Enregistrement Membre] Compte cree pour {} avec le mot de passe provisoire commun",
+                request.getCouriel());
 
         return saved;
     }
@@ -183,7 +213,10 @@ public class MembreService {
             }
         }
 
-        existing.setMotDePasse(passwordService.encode(nouveauMotDePasse));
+        // Les règles du mot de passe, la fermeture des sessions ouvertes sur les autres
+        // téléphones et l'avertissement au titulaire : tâche T10.
+        passwordChangeService.preparerNouveauMotDePasse(existing, nouveauMotDePasse);
+        // Propre à cette route : c'est elle qui sert d'activation du compte.
         existing.setCompteVerifie(true);
         return membreRepository.save(existing);
     }

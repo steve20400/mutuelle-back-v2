@@ -27,6 +27,12 @@ public enum ErrorCode {
     FORBIDDEN_NOT_OWNER(HttpStatus.FORBIDDEN),
     /** Jeton absent, expiré ou falsifié. */
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED),
+    /**
+     * Session fermée parce que le mot de passe du compte a changé depuis (tâche T10). Distinct
+     * de {@link #UNAUTHENTICATED} : l'application doit renvoyer à l'écran de connexion plutôt
+     * que tenter un renouvellement, qui serait refusé pour la même raison.
+     */
+    SESSION_REVOKED(HttpStatus.UNAUTHORIZED),
     /** Identifiant ou mot de passe incorrect à la connexion. */
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED),
     /** Jeton valide mais rôle insuffisant pour la route demandée. */
@@ -85,6 +91,18 @@ public enum ErrorCode {
     WRONG_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST),
     PASSWORD_REQUIRED(HttpStatus.BAD_REQUEST),
     PASSWORD_EMPTY(HttpStatus.BAD_REQUEST),
+
+    // --- Règles du mot de passe (tâche T10) ----------------------------------
+    /** Trop court ; le minimum est dans {@code params}. */
+    PASSWORD_TOO_SHORT(HttpStatus.BAD_REQUEST),
+    /** Trop long : BCrypt ignore silencieusement ce qui dépasse 72 octets. */
+    PASSWORD_TOO_LONG(HttpStatus.BAD_REQUEST),
+    /** Figure parmi les dix mille mots de passe les plus courants. */
+    PASSWORD_TOO_COMMON(HttpStatus.BAD_REQUEST),
+    /** Contient le nom, le prénom ou l'adresse du titulaire. */
+    PASSWORD_CONTAINS_NAME(HttpStatus.BAD_REQUEST),
+    /** Identique à celui qu'il devait remplacer : le changement n'aurait rien changé. */
+    PASSWORD_SAME_AS_OLD(HttpStatus.BAD_REQUEST),
     /** Code secret incorrect (tâche T4). Les essais restants sont dans {@code params}. */
     PIN_INVALID(HttpStatus.BAD_REQUEST),
     /** Cinq essais ratés : le compte refuse le code pendant quinze minutes (tâche T4). */
@@ -130,6 +148,13 @@ public enum ErrorCode {
     CODE_INVALID(HttpStatus.BAD_REQUEST),
     /** Trop d'essais sur ce code : il faut en demander un nouveau. */
     CODE_TOO_MANY_ATTEMPTS(HttpStatus.CONFLICT),
+    /** Quota horaire de demandes de code atteint ; la fenêtre est dans {@code params} (T10). */
+    TOO_MANY_CODE_REQUESTS(HttpStatus.TOO_MANY_REQUESTS),
+    /**
+     * L'adresse du compte n'est pas vérifiée : aucun code ne peut y être envoyé (tâche T10).
+     * Le membre passe par le secrétaire général, qui lui donne un mot de passe provisoire.
+     */
+    EMAIL_NOT_VERIFIED(HttpStatus.CONFLICT),
     POSITION_VACANT(HttpStatus.NOT_FOUND),
     /** Adresse inconnue : renvoyée dans la même forme que le reste, et non en page HTML. */
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND),

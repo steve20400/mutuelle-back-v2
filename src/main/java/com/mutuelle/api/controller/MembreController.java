@@ -10,13 +10,16 @@ import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.error.Messages;
 import com.mutuelle.api.service.MembreService;
+import com.mutuelle.api.service.PasswordChangeService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping(Routes.MEMBERS)
@@ -28,6 +31,9 @@ public class MembreController {
 
     @Autowired
     private Messages messages;
+
+    @Autowired
+    private PasswordChangeService passwordChangeService;
 
     @GetMapping
     public ResponseEntity<List<Membre>> getAllMembres() {
@@ -58,6 +64,25 @@ public class MembreController {
     public ResponseEntity<Membre> changerLangue(@PathVariable String id,
                                                @Valid @RequestBody ChangerLangueRequest request) {
         return ResponseEntity.ok(membreService.changerLangue(id, request.getLangue()));
+    }
+
+    /**
+     * Mot de passe provisoire attribué par le secrétaire général (tâche T10).
+     *
+     * <p>Pour les membres dont l'adresse n'est pas vérifiée : ils ne peuvent recevoir aucun
+     * code, et sans cette porte ils resteraient dehors. Le mot de passe provisoire est renvoyé
+     * <b>une seule fois</b>, dans cette réponse : il n'est conservé nulle part, et le
+     * secrétaire général le transmet de vive voix. Le membre devra le remplacer à sa
+     * connexion — {@code doitChangerMotDePasse} le dit à l'application.</p>
+     */
+    @PostMapping("/{id}/reinitialiser-mot-de-passe")
+    public ResponseEntity<Map<String, Object>> reinitialiserMotDePasse(@PathVariable String id) {
+        String provisoire = passwordChangeService.reinitialiserParLeBureau(id);
+        Map<String, Object> corps = new LinkedHashMap<>();
+        corps.put("success", true);
+        corps.put("message", messages.text("success.motDePasseProvisoire"));
+        corps.put("motDePasseProvisoire", provisoire);
+        return ResponseEntity.ok(corps);
     }
 
     @PostMapping("/{id}/modifier-mot-de-passe")

@@ -66,14 +66,21 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        // Seules les tentatives de connexion sont comptées. Le renouvellement de jeton et
-        // les routes du code secret exigent déjà un jeton valide : elles ne servent pas à
-        // deviner un mot de passe.
+        // Les routes comptées sont celles qu'on peut essayer sans être connecté : les deux
+        // connexions, et les deux étapes du mot de passe oublié (tâche T10). Le renouvellement
+        // de jeton et les routes du code secret exigent déjà un jeton valide : elles ne servent
+        // pas à deviner un mot de passe.
+        //
+        // Pourquoi le mot de passe oublié : « forgot » envoie un courriel à chaque appel, et
+        // « reset » essaie un code. Les protections par compte existent — trois demandes par
+        // heure, cinq essais par code — mais elles ne voient qu'un compte à la fois ; seule la
+        // limitation par adresse arrête un script qui balaie des centaines d'adresses.
         if (!properties.enabled() || !HttpMethod.POST.matches(request.getMethod())) {
             return true;
         }
         String path = request.getRequestURI();
-        return !(path.equals(Routes.AUTH + "/login-membre") || path.equals(Routes.AUTH + "/login-administration"));
+        return !(path.equals(Routes.AUTH + "/login-membre") || path.equals(Routes.AUTH + "/login-administration")
+                || path.equals(Routes.AUTH + "/password/forgot") || path.equals(Routes.AUTH + "/password/reset"));
     }
 
     @Override

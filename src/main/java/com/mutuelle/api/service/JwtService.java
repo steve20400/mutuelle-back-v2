@@ -27,7 +27,8 @@ import java.util.Optional;
  *
  * <p>Revendications : {@code sub} est l'identifiant du membre (connexion membre) ou du poste
  * (connexion bureau), {@code roles} contient MEMBRE ou l'intitulé du poste, {@code membreId}
- * l'identifiant du membre concerné et {@code usage} distingue accès et renouvellement.
+ * l'identifiant du membre concerné, {@code usage} distingue accès et renouvellement, et
+ * {@code versionJeton} porte la génération du mot de passe (tâche T10).
  */
 @Service
 public class JwtService {
@@ -59,17 +60,22 @@ public class JwtService {
     }
 
     public TokenPair forMember(Membre membre) {
-        return issue(membre.getId(), MEMBER_ROLE, membre.getId());
+        return issue(membre.getId(), MEMBER_ROLE, membre.getId(), version(membre.getVersionJeton()));
     }
 
     public TokenPair forPosition(Poste poste) {
         String memberId = poste.getMembre() != null ? poste.getMembre().getId() : null;
-        return issue(poste.getId(), poste.getIntitule().name(), memberId);
+        return issue(poste.getId(), poste.getIntitule().name(), memberId, version(poste.getVersionJeton()));
     }
 
     /**
      * Nouvelle paire de jetons à partir d'un jeton de renouvellement valide. Le titulaire est
      * relu en base : un poste réaffecté ou un compte supprimé ne peut plus être renouvelé.
+     *
+     * <p>La génération du jeton est comparée à celle de la base (tâche T10) : un mot de passe
+     * changé depuis ferme la session, et le renouvellement est refusé. Sans ce contrôle, un
+     * jeton de renouvellement volé rendrait le changement de mot de passe inutile — il suffirait
+     * d'en demander un neuf pour rester connecté des mois.</p>
      */
     public Optional<TokenPair> refresh(String refreshTokenValue) {
         Jwt jwt;
@@ -78,11 +84,16 @@ public class JwtService {
         } catch (JwtException e) {
             return Optional.empty();
         }
+        int porte = JwtConfig.tokenVersion(jwt);
         List<String> roles = jwt.getClaimAsStringList("roles");
         if (roles != null && roles.contains(MEMBER_ROLE)) {
-            return membreRepository.findById(jwt.getSubject()).map(this::forMember);
+            return membreRepository.findById(jwt.getSubject())
+                    .filter(membre -> version(membre.getVersionJeton()) == porte)
+                    .map(this::forMember);
         }
-        return posteRepository.findById(jwt.getSubject()).map(this::forPosition);
+        return posteRepository.findById(jwt.getSubject())
+                .filter(poste -> version(poste.getVersionJeton()) == porte)
+                .map(this::forPosition);
     }
 
     /**
@@ -92,17 +103,25 @@ public class JwtService {
      */
     public String issuePinToken(String subject, String memberId) {
         Instant now = Instant.now();
-        return encodeToken(subject, null, memberId, JwtConfig.PIN_USAGE, now, PIN_TOKEN_TTL);
+        // Pas de génération ici : ce jeton vit cinq minutes et n'ouvre rien par lui-même ;
+        // c'est le jeton d'accès qui l'accompagne qui est contrôlé.
+        return encodeToken(subject, null, memberId, null, JwtConfig.PIN_USAGE, now, PIN_TOKEN_TTL);
     }
 
-    private TokenPair issue(String subject, String role, String memberId) {
+    private TokenPair issue(String subject, String role, String memberId, Integer tokenVersion) {
         Instant now = Instant.now();
         return new TokenPair(
-                encodeToken(subject, role, memberId, JwtConfig.ACCESS_USAGE, now, properties.accessTokenTtl()),
-                encodeToken(subject, role, memberId, JwtConfig.REFRESH_USAGE, now, properties.refreshTokenTtl()));
+                encodeToken(subject, role, memberId, tokenVersion, JwtConfig.ACCESS_USAGE, now, properties.accessTokenTtl()),
+                encodeToken(subject, role, memberId, tokenVersion, JwtConfig.REFRESH_USAGE, now, properties.refreshTokenTtl()));
     }
 
-    private String encodeToken(String subject, String role, String memberId, String usage, Instant now, Duration ttl) {
+    /** Zéro quand la colonne est encore vide : c'est la valeur par défaut en base. */
+    private static int version(Integer versionJeton) {
+        return versionJeton == null ? 0 : versionJeton;
+    }
+
+    private String encodeToken(String subject, String role, String memberId, Integer tokenVersion,
+                               String usage, Instant now, Duration ttl) {
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(ISSUER)
                 .subject(subject)
@@ -117,6 +136,9 @@ public class JwtService {
         }
         if (memberId != null) {
             claims.claim("membreId", memberId);
+        }
+        if (tokenVersion != null) {
+            claims.claim(JwtConfig.TOKEN_VERSION_CLAIM, tokenVersion);
         }
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();

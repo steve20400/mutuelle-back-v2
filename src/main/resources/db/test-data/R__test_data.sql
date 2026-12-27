@@ -59,6 +59,12 @@ VALUES
 ('10000000-0000-4000-8000-000000000010', 'Djoumessi', 'Laure',    'laure.djoumessi@mutuelle.test',   '690000010', '$2b$10$oCFmVd0CHJH9OZKJcVuswOTtLnk9ixPG6NplH5ztMe3sAlsZBRlYy', false, false, false, 20000.00,  45000.00,      0.00,    0.00,      0.00, 'non a jour', NOW() - INTERVAL '3 days')
 ON CONFLICT (id) DO NOTHING;
 
+-- Tâche T10 : un membre dont l'adresse est confirmée. Les parcours du mot de passe en ont
+-- besoin — tant qu'une adresse n'est pas vérifiée, aucun code n'y est envoyé (tâche T9), et
+-- sans cela l'oubli du mot de passe resterait muet pour tout le jeu d'essai.
+UPDATE membres SET courriel_verifie = true, date_verification_courriel = NOW()
+WHERE couriel = 'sandrine.abega@mutuelle.test';
+
 -- -----------------------------------------------------------------------------
 -- 2. Postes du bureau (comptes d'administration)
 -- -----------------------------------------------------------------------------

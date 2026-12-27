@@ -56,12 +56,13 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-58 codes.
+66 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
 | `FORBIDDEN_NOT_OWNER` | 403 | Cette opération ne concerne pas votre compte. |
 | `UNAUTHENTICATED` | 401 | Votre connexion a expiré. Connectez-vous à nouveau. |
+| `SESSION_REVOKED` | 401 | Votre mot de passe a changé. Connectez-vous de nouveau. |
 | `INVALID_CREDENTIALS` | 401 | Identifiant ou mot de passe incorrect. |
 | `FORBIDDEN_ROLE` | 403 | Votre rôle ne permet pas cette opération. |
 | `AMOUNT_TOO_LOW` | 400 | Le montant doit être d'au moins {min} FCFA. |
@@ -89,6 +90,11 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `WRONG_CURRENT_PASSWORD` | 400 | Le mot de passe actuel est incorrect. |
 | `PASSWORD_REQUIRED` | 400 | Le mot de passe est obligatoire. |
 | `PASSWORD_EMPTY` | 400 | Le nouveau mot de passe ne peut pas être vide. |
+| `PASSWORD_TOO_SHORT` | 400 | Le mot de passe doit contenir au moins {min} caractères. |
+| `PASSWORD_TOO_LONG` | 400 | Le mot de passe ne doit pas dépasser {max} caractères. |
+| `PASSWORD_TOO_COMMON` | 400 | Ce mot de passe est l'un des plus utilisés au monde : il serait deviné en quelques secondes. Choisissez-en un autre. |
+| `PASSWORD_CONTAINS_NAME` | 400 | Le mot de passe ne doit pas contenir votre nom ni votre adresse : ce sont les premières choses que l'on essaie. |
+| `PASSWORD_SAME_AS_OLD` | 400 | Le nouveau mot de passe est identique à l'ancien. |
 | `PIN_INVALID` | 400 | Code secret incorrect. Il vous reste {remaining} essai(s) avant le blocage du compte. |
 | `PIN_LOCKED` | 423 | Trop d'essais. Le code secret sera de nouveau accepté dans {minutes} minutes. |
 | `PIN_REQUIRED` | 401 | Saisissez votre code secret pour confirmer cette opération. |
@@ -111,6 +117,8 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `CODE_EXPIRED` | 409 | Ce code a expiré. Demandez-en un nouveau. |
 | `CODE_INVALID` | 400 | Code incorrect. Il vous reste {remaining} essai(s). |
 | `CODE_TOO_MANY_ATTEMPTS` | 409 | Trop d'essais sur ce code. Demandez-en un nouveau. |
+| `TOO_MANY_CODE_REQUESTS` | 429 | Trop de codes demandés. Utilisez le dernier code reçu, ou patientez {minutes} minutes. |
+| `EMAIL_NOT_VERIFIED` | 409 | Votre adresse courriel n'est pas encore confirmée : aucun code ne peut y être envoyé. Adressez-vous au secrétaire général. |
 | `POSITION_VACANT` | 404 | Aucun membre n'occupe ce poste. |
 | `ROUTE_NOT_FOUND` | 404 | Cette page n'existe pas. |
 | `VALIDATION_FAILED` | 400 | Certains champs sont incorrects. Corrigez-les puis recommencez. |

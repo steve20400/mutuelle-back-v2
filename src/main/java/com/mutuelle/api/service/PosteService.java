@@ -28,6 +28,12 @@ public class PosteService {
     @Autowired
     private LoginAttemptService loginAttemptService;
 
+    @Autowired
+    private PasswordChangeService passwordChangeService;
+
+    @Autowired
+    private PasswordPolicy passwordPolicy;
+
     public List<Poste> getAllPostes() {
         return posteRepository.findAll();
     }
@@ -84,7 +90,10 @@ public class PosteService {
         existing.setLogin(updated.getLogin());
         
         if (updated.getMotDePasse() != null && !updated.getMotDePasse().trim().isEmpty()) {
-            existing.setMotDePasse(passwordService.encode(updated.getMotDePasse()));
+            // Même chemin que les routes du mot de passe (tâche T10) : règles vérifiées,
+            // sessions fermées sur les autres téléphones, titulaire du poste averti.
+            // L'enregistrement reste celui de cette méthode, et il n'y en a qu'un.
+            passwordChangeService.preparerNouveauMotDePasse(existing, updated.getMotDePasse());
         }
         
         if (updated.getMembre() != null && updated.getMembre().getId() != null) {
@@ -100,6 +109,9 @@ public class PosteService {
         if (poste.getMotDePasse() == null || poste.getMotDePasse().trim().isEmpty()) {
             throw new BusinessException(ErrorCode.PASSWORD_REQUIRED);
         }
+        // Règles du mot de passe à la création aussi (tâche T10) : le nom du titulaire
+        // n'est pas encore relu en base, seules la longueur et la banalité sont vérifiées.
+        passwordPolicy.verifier(poste.getMotDePasse(), null);
         poste.setMotDePasse(passwordService.encode(poste.getMotDePasse()));
         if (poste.getMembre() != null && poste.getMembre().getId() != null) {
             Membre membre = membreRepository.findById(poste.getMembre().getId())

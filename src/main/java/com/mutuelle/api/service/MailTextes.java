@@ -1,0 +1,107 @@
+package com.mutuelle.api.service;
+
+import com.mutuelle.api.entity.Membre;
+
+import java.util.Map;
+
+/**
+ * Les courriels que l'application sait écrire : modèle, objet et textes de chacun.
+ *
+ * <p>{@link MailService} sait composer et envoyer, mais pas <i>quoi</i> : il faut lui passer le
+ * nom du modèle, la clé de l'objet, la correspondance entre les variables du modèle et les clés
+ * du catalogue, puis les valeurs à insérer. Écrire tout cela dans les services métier les
+ * noierait sous la mise en page, et rien ne garantirait qu'un courriel ajouté plus tard
+ * n'oublie pas le pied de page. Chaque courriel du système est donc décrit ici, une fois.</p>
+ *
+ * <p>Les textes eux-mêmes restent dans {@code i18n/messages.properties} : on change une
+ * formulation, ou on traduit, sans toucher au Java.</p>
+ */
+public final class MailTextes {
+
+    private MailTextes() {
+    }
+
+    /** Variables communes à tous les modèles. */
+    private static final String PIED = "mail.pied";
+
+    /** Code de vérification d'une adresse courriel (tâche T9). */
+    public static boolean codeDeVerification(MailService mails, Membre membre, String code) {
+        return mails.envoyer(membre.getCouriel(), membre.getLanguePreferee(),
+                "code-verification", "mail.code.objet",
+                Map.of("titre", "mail.code.titre",
+                        "bonjour", "mail.code.bonjour",
+                        "explication", "mail.code.explication",
+                        "duree", "mail.code.duree",
+                        "pasVous", "mail.code.pasVous",
+                        "pied", PIED),
+                valeursDuCode(membre, code));
+    }
+
+    /**
+     * Code à saisir pour changer son mot de passe en étant connecté (tâche T10).
+     *
+     * <p>Distinct du courriel d'oubli : celui-ci part d'un geste volontaire dans l'application,
+     * et son texte ne doit pas inquiéter la personne qui vient de le demander.</p>
+     */
+    public static boolean codeDeChangement(MailService mails, Membre membre, String code) {
+        return mails.envoyer(membre.getCouriel(), membre.getLanguePreferee(),
+                "code-verification", "mail.changementMotDePasse.objet",
+                Map.of("titre", "mail.changementMotDePasse.titre",
+                        "bonjour", "mail.code.bonjour",
+                        "explication", "mail.changementMotDePasse.explication",
+                        "duree", "mail.code.duree",
+                        "pasVous", "mail.changementMotDePasse.pasVous",
+                        "pied", PIED),
+                valeursDuCode(membre, code));
+    }
+
+    /**
+     * Code à saisir pour retrouver un mot de passe oublié (tâche T10).
+     *
+     * <p>Celui-ci peut avoir été déclenché par quelqu'un d'autre, qui a tapé l'adresse dans
+     * l'écran « mot de passe oublié ». Son texte le dit, et rappelle que sans le code personne
+     * ne peut rien faire du compte.</p>
+     */
+    public static boolean codeDOubli(MailService mails, Membre membre, String code) {
+        return mails.envoyer(membre.getCouriel(), membre.getLanguePreferee(),
+                "code-verification", "mail.oubliMotDePasse.objet",
+                Map.of("titre", "mail.oubliMotDePasse.titre",
+                        "bonjour", "mail.code.bonjour",
+                        "explication", "mail.oubliMotDePasse.explication",
+                        "duree", "mail.code.duree",
+                        "pasVous", "mail.oubliMotDePasse.pasVous",
+                        "pied", PIED),
+                valeursDuCode(membre, code));
+    }
+
+    /**
+     * Avertissement envoyé <b>après</b> un changement de mot de passe réussi (tâche T10).
+     *
+     * <p>C'est le seul moyen qu'a le titulaire d'apprendre qu'on a pris la main sur son compte :
+     * celui qui change un mot de passe volé n'enverra évidemment pas d'avertissement lui-même.
+     * Il part donc toujours, y compris quand le changement vient du titulaire.</p>
+     */
+    public static boolean motDePasseChange(MailService mails, Membre membre, String quand) {
+        return mails.envoyer(membre.getCouriel(), membre.getLanguePreferee(),
+                "avis-securite", "mail.motDePasseChange.objet",
+                Map.of("titre", "mail.motDePasseChange.titre",
+                        "bonjour", "mail.code.bonjour",
+                        "explication", "mail.motDePasseChange.explication",
+                        "detail", "mail.motDePasseChange.detail",
+                        "pasVous", "mail.motDePasseChange.pasVous",
+                        "pied", PIED),
+                Map.of("prenom", prenomDe(membre), "quand", quand));
+    }
+
+    private static Map<String, Object> valeursDuCode(Membre membre, String code) {
+        return Map.of("prenom", prenomDe(membre),
+                "minutes", OneTimeCodeService.VALIDITE.toMinutes(),
+                "code", code);
+    }
+
+    /** Le prénom si on l'a, le nom sinon : « Bonjour , » ferait négligé. */
+    private static String prenomDe(Membre membre) {
+        String prenom = membre.getPrenom();
+        return prenom == null || prenom.isBlank() ? membre.getNom() : prenom;
+    }
+}

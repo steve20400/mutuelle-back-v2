@@ -20,7 +20,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Membre implements PinHolder, LockableAccount {
+public class Membre implements PinHolder, LockableAccount, PasswordAccount {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -119,6 +119,23 @@ public class Membre implements PinHolder, LockableAccount {
     @Column(name = "date_verification_courriel")
     private LocalDateTime dateVerificationCourriel;
 
+    // --- Sessions et mot de passe provisoire (tâche T10) ---------------------
+
+    /**
+     * Numéro recopié dans chaque jeton délivré. L'incrémenter rend caducs d'un coup tous
+     * les jetons déjà en circulation : c'est ce qui ferme réellement les sessions ouvertes
+     * sur les autres téléphones quand le mot de passe change.
+     */
+    @JsonIgnore
+    @Column(name = "version_jeton", nullable = false)
+    @Builder.Default
+    private Integer versionJeton = 0;
+
+    /** Mot de passe provisoire : à changer à la prochaine connexion. */
+    @Column(name = "doit_changer_mot_de_passe", nullable = false)
+    @Builder.Default
+    private Boolean doitChangerMotDePasse = false;
+
     // --- Code secret du compte (tâche T4) -----------------------------------
     // Jamais en clair, jamais renvoyé : seul le serveur le vérifie.
 
@@ -187,5 +204,19 @@ public class Membre implements PinHolder, LockableAccount {
     @Override
     public String getLoginName() {
         return couriel;
+    }
+
+    /** {@inheritDoc} Un compte membre se range sous MEMBRE. */
+    @Override
+    @JsonIgnore
+    public TypeCompte getTypeCompte() {
+        return TypeCompte.MEMBRE;
+    }
+
+    /** {@inheritDoc} Pour un membre, le titulaire est le membre lui-même. */
+    @Override
+    @JsonIgnore
+    public Membre getTitulaire() {
+        return this;
     }
 }

@@ -4,7 +4,7 @@ Fichier généré par `scripts/list-routes.py` à partir du code : ne pas modifi
 Adresses de base : `src/main/java/com/mutuelle/api/config/Routes.java`.
 Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 
-**78 routes.**
+**83 routes.**
 
 ## Auth
 
@@ -53,6 +53,7 @@ Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 | PUT | `/api/membres/{id}` |
 | POST | `/api/membres/{id}/langue` |
 | POST | `/api/membres/{id}/modifier-mot-de-passe` |
+| POST | `/api/membres/{id}/reinitialiser-mot-de-passe` |
 
 ## Notification
 
@@ -83,6 +84,15 @@ Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 | GET | `/api/parametres/limites` |
 | GET | `/api/parametres/montant-inscription` |
 | GET | `/api/parametres/montant-solidarite` |
+
+## Password
+
+| Méthode | Route |
+|---|---|
+| POST | `/api/auth/password/change-confirm` |
+| POST | `/api/auth/password/change-request` |
+| POST | `/api/auth/password/forgot` |
+| POST | `/api/auth/password/reset` |
 
 ## Pin
 
