@@ -5,6 +5,7 @@ import com.mutuelle.api.config.PinProperties;
 import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.error.SecurityErrorWriter;
+import com.mutuelle.api.service.PinService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,9 +40,12 @@ import java.util.List;
  * <p>Le jeton est lié au compte : son sujet doit être celui du jeton de connexion. Sans
  * cette vérification, la preuve obtenue sur un compte servirait sur un autre.</p>
  *
- * <p><b>Désactivé par défaut</b> ({@code SECURITY_PIN_REQUIRED}). Tant que l'application
- * n'envoie pas cet en-tête, l'activer refuserait toutes les demandes des membres. La
- * bascule se fera une fois la partie mobile de T4 livrée et vérifiée.</p>
+ * <p><b>La preuve n'est exigée que des comptes qui ont réellement choisi un code.</b> On ne
+ * peut pas réclamer un code à quelqu'un qui n'en a pas : le refuser reviendrait à lui
+ * interdire toute opération. La protection s'allume donc compte par compte, à mesure que
+ * les membres choisissent leur code, ce qui permet de l'activer sans attendre que tout le
+ * monde l'ait fait. Un compte sans code reste à l'abri par son mot de passe et son jeton,
+ * comme avant ; c'est à l'application de pousser à en choisir un.</p>
  */
 @Component
 public class PinStepUpFilter extends OncePerRequestFilter {
@@ -79,8 +83,10 @@ public class PinStepUpFilter extends OncePerRequestFilter {
     private final PinProperties properties;
     private final NimbusJwtDecoder pinDecoder;
     private final SecurityErrorWriter errorWriter;
+    private final PinService pinService;
 
-    public PinStepUpFilter(PinProperties properties, SecretKey jwtKey, SecurityErrorWriter errorWriter) {
+    public PinStepUpFilter(PinProperties properties, SecretKey jwtKey, SecurityErrorWriter errorWriter,
+                           PinService pinService) {
         PathPatternParser parser = new PathPatternParser();
         this.moneyPatterns = MONEY_ROUTES.stream().map(parser::parse).toList();
         this.properties = properties;
@@ -88,6 +94,7 @@ public class PinStepUpFilter extends OncePerRequestFilter {
         // d'accès ne peut pas servir de preuve de code, et réciproquement.
         this.pinDecoder = JwtConfig.decoder(jwtKey, JwtConfig.PIN_USAGE);
         this.errorWriter = errorWriter;
+        this.pinService = pinService;
     }
 
     @Override
@@ -104,6 +111,13 @@ public class PinStepUpFilter extends OncePerRequestFilter {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()) {
             // Pas encore authentifié : la chaîne de sécurité répondra elle-même 401.
+            chain.doFilter(request, response);
+            return;
+        }
+
+        if (!pinService.hasPin()) {
+            // Aucun code choisi sur ce compte : il n'y a rien à prouver. Exiger une preuve
+            // ici reviendrait à interdire toute opération à ce membre.
             chain.doFilter(request, response);
             return;
         }

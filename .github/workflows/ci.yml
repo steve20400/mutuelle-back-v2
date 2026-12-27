@@ -71,6 +71,12 @@ jobs:
           DB_USER: mutuelle_ci
           DB_PASSWORD: mutuelle_ci
           FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/test-data
+          # Les deux protections sont desormais actives par defaut. Elles sont eteintes
+          # ICI SEULEMENT : les tests de fumee verifient les parcours metier et appellent
+          # sans jeton. Les etapes suivantes les rallument et verifient les protections
+          # elles-memes.
+          SECURITY_JWT_REQUIRED: "false"
+          SECURITY_PIN_REQUIRED: "false"
         run: |
           java -jar target/*.jar > startup.log 2>&1 &
           echo $! > app.pid
@@ -422,6 +428,18 @@ jobs:
             -d '{"password":"MonMot2Passe!","newPin":"1234"}' $API/api/auth/pin/reset
 
           epargne='{"membreId":"'"$member_id"'","montant":1000}'
+          # Un compte SANS code secret n'a rien a prouver : sa demande doit passer, sinon
+          # activer la protection reviendrait a lui interdire toute operation.
+          sans_code=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"ernest.mballa@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre)
+          sans_code_token=$(echo "$sans_code" | jq -r '.token // empty')
+          sans_code_id=$(echo "$sans_code" | jq -r '.data.id')
+          check "compte sans code secret : aucun code" false \
+            "$(curl -s -H "Authorization: Bearer $sans_code_token" $API/api/auth/pin/status | jq -r '.hasPin')"
+          check "compte sans code secret : sa demande passe" 201 \
+            "$(http_status -X POST -H "Authorization: Bearer $sans_code_token" -H 'Content-Type: application/json' \
+               -d "{\"membreId\":\"$sans_code_id\",\"montant\":1000}" $API/api/versements/epargne)"
+
           check "demande d'argent sans preuve de code" 401 \
             "$(http_status -X POST -H "$auth" -H 'Content-Type: application/json' -d "$epargne" $API/api/versements/epargne)"
           check "code renvoye quand la preuve manque" PIN_REQUIRED \
@@ -530,6 +548,10 @@ jobs:
       DB_USER: mutuelle_ci
       DB_PASSWORD: mutuelle_ci
       PORT: 8080
+      # Ce job verifie que la copie des donnees est fidele, pas les protections : il lit
+      # les listes sans jeton. Les protections sont verifiees par le job principal.
+      SECURITY_JWT_REQUIRED: "false"
+      SECURITY_PIN_REQUIRED: "false"
 
     steps:
       - name: Recuperer le code
@@ -644,6 +666,11 @@ jobs:
           check "Adminer joignable" 200 "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:$(grep -E '^ADMINER_PORT=' .env | cut -d= -f2))"
           check "conteneur de l'API en bonne sante" healthy "$(for i in $(seq 1 20); do s=$(docker inspect -f '{{.State.Health.Status}}' mutuelle-api); [ "$s" = healthy ] && break; sleep 5; done; echo $s)"
           check "cle JWT generee" true "$([ -n "$(grep -E '^SECURITY_JWT_SECRET=' .env | cut -d= -f2)" ] && echo true || echo false)"
+          # Une installation livree, sans rien configurer, doit etre FERMEE : c'est la
+          # verification qui compte, puisque la production a longtemps repondu sans jeton.
+          check "installation livree : jeton exige" true "$(grep -E '^SECURITY_JWT_REQUIRED=true$' .env > /dev/null && echo true || echo false)"
+          check "installation livree : code secret exige" true "$(grep -E '^SECURITY_PIN_REQUIRED=true$' .env > /dev/null && echo true || echo false)"
+          check "liste des membres fermee sans jeton" 401 "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:$port/api/membres)"
           ./scripts/install.sh --stop
           check "arret de l'environnement" 0 "$(docker compose ps -q | wc -l)"
           { echo "## Environnement Docker (scripts/install.sh)"; echo; cat docker.md; } >> "$GITHUB_STEP_SUMMARY"
