@@ -9,9 +9,11 @@ import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.error.Messages;
 import com.mutuelle.api.entity.Poste;
+import com.mutuelle.api.service.CaptchaGuard;
 import com.mutuelle.api.service.JwtService;
 import com.mutuelle.api.service.MembreService;
 import com.mutuelle.api.service.PosteService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -38,8 +40,13 @@ public class AuthController {
     @Autowired
     private Messages messages;
 
+    @Autowired
+    private CaptchaGuard captchaGuard;
+
     @PostMapping("/login-membre")
-    public ResponseEntity<LoginResponse> loginMembre(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<LoginResponse> loginMembre(@Valid @RequestBody LoginRequest request,
+                                                    HttpServletRequest httpRequest) {
+        captchaGuard.beforeMemberLogin(request.getLogin(), request.getCaptchaToken(), httpRequest);
         Optional<Membre> membreOpt = membreService.loginMembre(request.getLogin(), request.getPassword());
         if (membreOpt.isPresent()) {
             JwtService.TokenPair tokens = jwtService.forMember(membreOpt.get());
@@ -55,7 +62,9 @@ public class AuthController {
     }
 
     @PostMapping("/login-administration")
-    public ResponseEntity<LoginResponse> loginAdministration(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<LoginResponse> loginAdministration(@Valid @RequestBody LoginRequest request,
+                                                             HttpServletRequest httpRequest) {
+        captchaGuard.beforeBoardLogin(request.getLogin(), request.getCaptchaToken(), httpRequest);
         Optional<Poste> posteOpt = posteService.loginAdministration(request.getLogin(), request.getPassword());
         if (posteOpt.isPresent()) {
             JwtService.TokenPair tokens = jwtService.forPosition(posteOpt.get());

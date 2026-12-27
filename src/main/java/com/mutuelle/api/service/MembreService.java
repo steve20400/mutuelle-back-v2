@@ -33,6 +33,9 @@ public class MembreService {
     @Autowired
     private CurrentAccount currentAccount;
 
+    @Autowired
+    private LoginAttemptService loginAttemptService;
+
     public List<Membre> getAllMembres() {
         return membreRepository.findAll();
     }
@@ -41,15 +44,30 @@ public class MembreService {
         return membreRepository.findById(id);
     }
 
+    /**
+     * Connexion d'un membre, avec le compteur de tentatives de la tâche T7.
+     *
+     * <p>Un compte verrouillé l'est <b>avant</b> toute comparaison : le bon mot de passe ne
+     * rouvre pas un compte bloqué, sinon la protection serait sans effet. Un identifiant
+     * inconnu renvoie simplement « vide », comme avant : on ne révèle pas si le compte
+     * existe.</p>
+     */
     public Optional<Membre> loginMembre(String email, String password) {
         Optional<Membre> membreOpt = membreRepository.findByCouriel(email);
-        if (membreOpt.isPresent()) {
-            Membre membre = membreOpt.get();
-            if (passwordService.matches(password, membre.getMotDePasse())) {
-                return Optional.of(membre);
-            }
+        if (membreOpt.isEmpty()) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        Membre membre = membreOpt.get();
+        loginAttemptService.requireNotLocked(membre);
+        if (!passwordService.matches(password, membre.getMotDePasse())) {
+            BusinessException locked = loginAttemptService.recordFailure(membre);
+            if (locked != null) {
+                throw locked;
+            }
+            return Optional.empty();
+        }
+        loginAttemptService.recordSuccess(membre);
+        return Optional.of(membre);
     }
 
     public Membre updateMembre(String id, Membre updated) {
