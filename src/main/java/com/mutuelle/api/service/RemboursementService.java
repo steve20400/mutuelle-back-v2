@@ -2,6 +2,8 @@ package com.mutuelle.api.service;
 
 import com.mutuelle.api.entity.Exercice;
 import com.mutuelle.api.entity.TypeOperation;
+import com.mutuelle.api.event.DataChangeNotifier;
+import com.mutuelle.api.event.DataChangeType;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.error.Messages;
@@ -41,6 +43,9 @@ public class RemboursementService {
 
     @Autowired
     private OperationReceiptService recus;
+
+    @Autowired
+    private DataChangeNotifier notifier;
 
     @Autowired
     private TransactionSecurity transactionSecurity;
@@ -134,6 +139,9 @@ public class RemboursementService {
                 pretId, pret.getMembre().getCouriel(), montant);
         // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11).
         recus.emettre(pret.getMembre(), TypeOperation.REMBOURSEMENT, saved.getId(), montant, "remboursement");
+        // Evenement precis pour les ecrans ouverts (tache T12).
+        notifier.publish(DataChangeType.REPAYMENT_REQUESTED,
+                pret.getMembre() == null ? null : pret.getMembre().getId(), saved.getId());
 
         return saved;
     }
@@ -186,6 +194,11 @@ public class RemboursementService {
         log.info("[NOTIFICATION - TRESORIER] Remboursement de {} validé pour le membre {}. Dette emprunt restante: {}. Caisse épargne mise à jour.",
                 remboursement.getMontant(), membre.getCouriel(), membre.getDette());
 
+        // Evenement precis pour les ecrans ouverts (tache T12) : le membre concerne est
+        // celui de l'emprunt, et non le tresorier qui valide.
+        notifier.publish(DataChangeType.REPAYMENT_VALIDATED,
+                remboursement.getPret() == null || remboursement.getPret().getMembre() == null
+                        ? null : remboursement.getPret().getMembre().getId(), saved.getId());
         return saved;
     }
 
@@ -205,6 +218,11 @@ public class RemboursementService {
                 remboursementId, remboursement.getMontant(),
                 remboursement.getPret() != null ? remboursement.getPret().getId() : null);
 
+        // Evenement precis pour les ecrans ouverts (tache T12) : le membre concerne est
+        // celui de l'emprunt, et non le tresorier qui valide.
+        notifier.publish(DataChangeType.REPAYMENT_REFUSED,
+                remboursement.getPret() == null || remboursement.getPret().getMembre() == null
+                        ? null : remboursement.getPret().getMembre().getId(), saved.getId());
         return saved;
     }
 

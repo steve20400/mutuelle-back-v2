@@ -1,6 +1,8 @@
 package com.mutuelle.api.service;
 
 import com.mutuelle.api.entity.*;
+import com.mutuelle.api.event.DataChangeNotifier;
+import com.mutuelle.api.event.DataChangeType;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.entity.IntitulePoste;
@@ -51,6 +53,9 @@ public class VersementService {
     @Autowired
     private OperationReceiptService recus;
 
+    @Autowired
+    private DataChangeNotifier notifier;
+
     public Versement demanderInscription(String membreId, BigDecimal montant) {
         currentAccount.requireSelfOrBoard(membreId);
         // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
@@ -85,6 +90,9 @@ public class VersementService {
         Versement saved = versementRepository.save(versement);
 
         evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "inscription", montant);
+        // Evenement precis pour les ecrans ouverts (tache T12) : type, membre concerne et
+        // identifiant de l'operation, sans aucune donnee personnelle ni montant.
+        notifier.publish(DataChangeType.PAYMENT_REQUESTED, membre.getId(), saved.getId());
         // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "inscription");
@@ -127,6 +135,9 @@ public class VersementService {
         Versement saved = versementRepository.save(versement);
 
         evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "solidarite", montant);
+        // Evenement precis pour les ecrans ouverts (tache T12) : type, membre concerne et
+        // identifiant de l'operation, sans aucune donnee personnelle ni montant.
+        notifier.publish(DataChangeType.PAYMENT_REQUESTED, membre.getId(), saved.getId());
         // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "solidarite");
@@ -161,6 +172,9 @@ public class VersementService {
         Versement saved = versementRepository.save(versement);
 
         evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "epargne", montant);
+        // Evenement precis pour les ecrans ouverts (tache T12) : type, membre concerne et
+        // identifiant de l'operation, sans aucune donnee personnelle ni montant.
+        notifier.publish(DataChangeType.PAYMENT_REQUESTED, membre.getId(), saved.getId());
         // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "epargne");
@@ -200,6 +214,10 @@ public class VersementService {
         versement.setStatut(StatutVersement.accepte);
         Versement saved = versementRepository.save(versement);
         evenements.demandeAcceptee(versement.getMembre(), versement.getRaison().name(), versement.getMontant());
+        // Evenement precis pour les ecrans ouverts (tache T12) : type, membre concerne et
+        // identifiant de l'operation, sans aucune donnee personnelle ni montant.
+        notifier.publish(DataChangeType.PAYMENT_VALIDATED,
+                versement.getMembre() == null ? null : versement.getMembre().getId(), saved.getId());
 
         if (versement.getRaison() == RaisonVersement.inscription) {
             // Mettre à jour le champ 'dette_inscription' du membre en soustrayant le montant du versement
@@ -301,6 +319,10 @@ public class VersementService {
         Versement saved = versementRepository.save(versement);
 
         evenements.demandeRefusee(versement.getMembre(), versement.getRaison().name(), versement.getMontant());
+        // Evenement precis pour les ecrans ouverts (tache T12) : type, membre concerne et
+        // identifiant de l'operation, sans aucune donnee personnelle ni montant.
+        notifier.publish(DataChangeType.PAYMENT_REFUSED,
+                versement.getMembre() == null ? null : versement.getMembre().getId(), saved.getId());
 
         return saved;
     }
