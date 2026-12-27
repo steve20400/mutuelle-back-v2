@@ -56,7 +56,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-53 codes.
+58 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
@@ -106,6 +106,11 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `REPAYMENT_NOT_FOUND` | 404 | Ce remboursement n'existe pas. |
 | `AID_TYPE_NOT_FOUND` | 404 | Ce type d'aide n'existe pas. |
 | `NOTIFICATION_NOT_FOUND` | 404 | Cette notification n'existe pas. |
+| `EMAIL_ALREADY_VERIFIED` | 409 | Votre adresse est déjà confirmée. |
+| `CODE_NOT_REQUESTED` | 409 | Aucun code en attente. Demandez-en un nouveau. |
+| `CODE_EXPIRED` | 409 | Ce code a expiré. Demandez-en un nouveau. |
+| `CODE_INVALID` | 400 | Code incorrect. Il vous reste {remaining} essai(s). |
+| `CODE_TOO_MANY_ATTEMPTS` | 409 | Trop d'essais sur ce code. Demandez-en un nouveau. |
 | `POSITION_VACANT` | 404 | Aucun membre n'occupe ce poste. |
 | `ROUTE_NOT_FOUND` | 404 | Cette page n'existe pas. |
 | `VALIDATION_FAILED` | 400 | Certains champs sont incorrects. Corrigez-les puis recommencez. |
