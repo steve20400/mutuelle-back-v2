@@ -341,6 +341,13 @@ jobs:
           # courriel. La reponse ne doit donc contenir aucune suite de six chiffres.
           check "le code n'est pas renvoye par l'API" true \
             "$(curl -s -X POST -H "Authorization: Bearer $member_token" $MAILS/send-code | grep -c -E '[0-9]{6}' | sed 's/^0$/true/;s/^[1-9].*/false/')"
+          # La route repond 200 meme si le modele est casse : l'echec est rattrape pour ne
+          # pas faire echouer l'operation. C'est donc dans les journaux du serveur qu'on
+          # verifie que le courriel a bien ete compose, et que le modele est lisible.
+          check "le courriel a bien ete compose" true \
+            "$(grep -c '\[COURRIEL\]' security.log | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          check "aucun modele de courriel illisible" 0 \
+            "$(grep -c 'Modele .* illisible' security.log || true)"
 
           # --- Tache T8 : notifications ---
           NOTIF=$API/api/notifications
