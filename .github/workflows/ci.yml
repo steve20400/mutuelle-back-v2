@@ -208,6 +208,12 @@ jobs:
           echo "| Verification | Attendu | Obtenu |" > security.md
           echo "|---|---|---|" >> security.md
           check "liste des membres sans jeton" 401 "$(http_status $API/api/membres)"
+          # La machine de la CI est en anglais, comme celle de l'hebergeur : une demande qui
+          # n'annonce aucune langue doit quand meme recevoir du francais, et non la langue du
+          # systeme. C'est exactement le defaut constate en production le 27/12.
+          attendu_fr=$(grep '^error.UNAUTHENTICATED=' src/main/resources/i18n/messages.properties | cut -d= -f2-)
+          check "sans Accept-Language : reponse en francais" "$attendu_fr" \
+            "$(curl -s $API/api/membres | jq -r '.message // empty')"
           sg_login=$(curl -s -H 'Content-Type: application/json' \
             -d '{"login":"secretaire.general@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration)
           sg_token=$(echo "$sg_login" | jq -r '.token // empty')
