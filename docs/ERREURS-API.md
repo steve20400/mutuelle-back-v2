@@ -56,7 +56,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-67 codes.
+68 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
@@ -102,6 +102,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `PIN_ALREADY_SET` | 409 | Un code secret existe déjà pour ce compte. Utilisez « Changer le code secret ». |
 | `PIN_NOT_SET` | 409 | Aucun code secret n'a encore été choisi pour ce compte. |
 | `ACCOUNT_LOCKED` | 423 | Trop de tentatives. Ce compte sera de nouveau accepté dans {minutes} minutes. |
+| `ACCOUNT_BLOCKED` | 423 | Votre compte est bloqué à la suite d'une opération que vous avez signalée. Adressez-vous au trésorier ou au président. |
 | `TOO_MANY_ATTEMPTS` | 429 | Trop de tentatives en peu de temps. Patientez {seconds} secondes avant de réessayer. |
 | `CAPTCHA_REQUIRED` | 400 | Confirmez que vous n'êtes pas un robot pour continuer. |
 | `CAPTCHA_INVALID` | 400 | La vérification n'a pas abouti. Recommencez-la. |

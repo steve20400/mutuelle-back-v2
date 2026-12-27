@@ -48,6 +48,9 @@ public class VersementService {
     @Autowired
     private TransactionSecurity transactionSecurity;
 
+    @Autowired
+    private OperationReceiptService recus;
+
     public Versement demanderInscription(String membreId, BigDecimal montant) {
         currentAccount.requireSelfOrBoard(membreId);
         // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
@@ -82,6 +85,9 @@ public class VersementService {
         Versement saved = versementRepository.save(versement);
 
         evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "inscription", montant);
+        // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
+        // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
+        recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "inscription");
 
         return saved;
     }
@@ -121,6 +127,9 @@ public class VersementService {
         Versement saved = versementRepository.save(versement);
 
         evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "solidarite", montant);
+        // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
+        // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
+        recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "solidarite");
 
         return saved;
     }
@@ -152,6 +161,9 @@ public class VersementService {
         Versement saved = versementRepository.save(versement);
 
         evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "epargne", montant);
+        // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
+        // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
+        recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "epargne");
 
         return saved;
     }

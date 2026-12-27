@@ -76,6 +76,12 @@ public class MembreService {
             return Optional.empty();
         }
         Membre membre = membreOpt.get();
+        // Compte bloqué après une opération contestée (tâche T11) : avant toute comparaison de
+        // mot de passe, comme le verrouillage — le bon mot de passe ne rouvre pas un compte que
+        // son titulaire a lui-même fait fermer.
+        if (Boolean.TRUE.equals(membre.getCompteBloque())) {
+            throw new BusinessException(ErrorCode.ACCOUNT_BLOCKED);
+        }
         loginAttemptService.requireNotLocked(membre);
         if (!passwordService.matches(password, membre.getMotDePasse())) {
             BusinessException locked = loginAttemptService.recordFailure(membre);
@@ -239,5 +245,20 @@ public class MembreService {
             return false;
         }
         return enregistree == null || !enregistree.trim().equalsIgnoreCase(envoyee.trim());
+    }
+
+    /**
+     * Rouvre un compte bloqué après une opération contestée (tâche T11). Les sessions restent
+     * fermées : le titulaire se reconnecte, ce qui est voulu — s'il a signalé une opération
+     * qu'il n'a pas faite, quelqu'un d'autre tenait peut-être une session ouverte.
+     */
+    public Membre debloquerCompte(String id) {
+        Membre membre = membreRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        membre.setCompteBloque(false);
+        membre.setDateBlocage(null);
+        membre.setRaisonBlocage(null);
+        log.info("[COMPTE] Compte {} debloque par {}", id, currentAccount.subject().orElse("inconnu"));
+        return membreRepository.save(membre);
     }
 }

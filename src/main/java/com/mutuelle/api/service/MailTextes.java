@@ -112,6 +112,35 @@ public final class MailTextes {
                 Map.of("prenom", prenomDe(membre), "quand", quand));
     }
 
+    /**
+     * Reçu d'une opération, avec le lien « Ce n'est pas moi » (tâche T11).
+     *
+     * <p>Les codes exigés avant l'opération ne valent que si la personne est prévenue de ce qui
+     * s'est passé sur son compte : c'est son seul moyen d'apprendre qu'une opération est passée
+     * sans elle. Le reçu part donc après chaque opération, y compris celles qu'elle vient de
+     * demander — la très grande majorité.</p>
+     */
+    public static boolean recuOperation(MailService mails, Membre membre, String libelle,
+                                        java.math.BigDecimal montant, String lien) {
+        Map<String, Object> valeurs = new java.util.HashMap<>();
+        valeurs.put("prenom", prenomDe(membre));
+        valeurs.put("operation", libelle == null ? "" : libelle);
+        valeurs.put("montant", montant == null ? java.math.BigDecimal.ZERO : montant);
+        valeurs.put("heures", OperationReceiptService.VALIDITE.toHours());
+        valeurs.put("lien", lien);
+        return mails.envoyer(membre.getCouriel(), membre.getLanguePreferee(),
+                "recu-operation", "mail.recu.objet",
+                Map.of("titre", "mail.recu.titre",
+                        "bonjour", "mail.code.bonjour",
+                        "explication", "mail.recu.explication",
+                        "detail", "mail.recu.detail",
+                        "siCestVous", "mail.recu.siCestVous",
+                        "bouton", "mail.recu.bouton",
+                        "duree", "mail.recu.duree",
+                        "pied", PIED),
+                valeurs);
+    }
+
     private static Map<String, Object> valeursDuCode(Membre membre, String code) {
         return Map.of("prenom", prenomDe(membre),
                 "minutes", OneTimeCodeService.VALIDITE.toMinutes(),

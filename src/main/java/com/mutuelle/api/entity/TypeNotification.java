@@ -28,7 +28,11 @@ public enum TypeNotification {
     /** Connexion depuis un téléphone encore jamais vu : alerte de sécurité. */
     NOUVEL_APPAREIL("/account"),
     /** Compte fermé après cinq mots de passe faux. */
-    COMPTE_VERROUILLE("/account");
+    COMPTE_VERROUILLE("/account"),
+    /** Un membre déclare ne pas être à l'origine d'une opération : alerte au bureau (T11). */
+    OPERATION_CONTESTEE("/(board)/(tabs)/payments"),
+    /** Compte fermé après une opération contestée, en attendant que le bureau traite (T11). */
+    COMPTE_BLOQUE("/account");
 
     private final String route;
 

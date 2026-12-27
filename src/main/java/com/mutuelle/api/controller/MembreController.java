@@ -78,6 +78,22 @@ public class MembreController {
      * secrétaire général le transmet de vive voix. Le membre devra le remplacer à sa
      * connexion — {@code doitChangerMotDePasse} le dit à l'application.</p>
      */
+    /**
+     * Rouvre un compte bloqué après une opération contestée (tâche T11).
+     *
+     * <p>Réservé au trésorier et au président : ce sont eux que la contestation prévient, et
+     * c'est à eux de dire que l'incident est traité. Aucun délai ne lève ce blocage tout seul,
+     * contrairement au verrouillage après mots de passe faux.</p>
+     */
+    @PostMapping("/{id}/debloquer")
+    public ResponseEntity<Map<String, Object>> debloquerCompte(@PathVariable String id) {
+        membreService.debloquerCompte(id);
+        Map<String, Object> corps = new LinkedHashMap<>();
+        corps.put("success", true);
+        corps.put("message", messages.text("success.compteDebloque"));
+        return ResponseEntity.ok(corps);
+    }
+
     @PostMapping("/{id}/reinitialiser-mot-de-passe")
     public ResponseEntity<Map<String, Object>> reinitialiserMotDePasse(@PathVariable String id) {
         String provisoire = passwordChangeService.reinitialiserParLeBureau(id);

@@ -707,6 +707,10 @@ jobs:
           SECURITY_PIN_REQUIRED: "true"
           SECURITY_OTP_REQUIRED: "true"
           SECURITY_RATE_LIMIT_ENABLED: "false"
+          # Pour psql : les recus portent un jeton que l'API ne renvoie jamais, et qui
+          # n'existe que dans le courriel. Le parcours de contestation se verifie donc en
+          # posant un recu d'essai directement en base, avec un jeton connu.
+          PGPASSWORD: mutuelle_ci
           SECURITY_JWT_SECRET: valeur-de-test-uniquement-pour-l-integration-continue
           FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/test-data
         run: |
@@ -844,6 +848,59 @@ jobs:
           # --- Les lectures restent au niveau 1 ---
           check "lecture d'un solde sans aucun code" 200 \
             "$(http_status -H "Authorization: Bearer $s_token" $API/api/membres/$s_id/solde-total)"
+
+          # --- Le recu envoye apres l'operation ---
+          # Les codes exiges AVANT ne valent que si la personne est prevenue de ce qui s'est
+          # passe sur son compte : une protection qu'on ne peut pas constater ne sert qu'a
+          # ceux qui la contournent.
+          check "recu de l'operation compose" true \
+            "$(grep -cE 'de votre op' otp.log | sed 's/^0$/false/;s/^[1-9].*/true/')"
+
+          # --- Le lien « Ce n'est pas moi » ---
+          # Le jeton du lien n'est jamais renvoye par l'API : il n'existe que dans le courriel.
+          # On pose donc un recu d'essai en base, avec un jeton connu, pour suivre le parcours.
+          sql() { psql -h 127.0.0.1 -U mutuelle_ci -d mutuelle_ci -tAc "$1" | tr -d ' '; }
+          vid=$(sql "SELECT id FROM versements WHERE membre_id='$s_id' AND statut='en_attente' AND raison='epargne' LIMIT 1")
+          check "un versement en attente a contester" true "$([ -n "$vid" ] && echo true || echo false)"
+          jeton="jeton-d-essai-de-l-integration-continue-1"
+          emp=$(printf %s "$jeton" | sha256sum | cut -d' ' -f1)
+          sql "INSERT INTO recus_operation (type_operation, operation_id, membre_id, montant, libelle, empreinte, date_fin)
+               VALUES ('VERSEMENT', '$vid', '$s_id', 1000, 'epargne', '$emp', NOW() + INTERVAL '1 hour')" > /dev/null
+          check "page de contestation ouverte sans jeton de connexion" 200 "$(http_status $API/pas-moi/$jeton)"
+          # L'affichage ne doit RIEN changer : les logiciels de messagerie visitent les adresses
+          # des courriels pour en preparer l'apercu. Un lien qui agirait au premier appel
+          # annulerait l'operation sans que personne n'ait clique.
+          check "l'affichage seul ne change rien" en_attente "$(sql "SELECT statut FROM versements WHERE id='$vid'")"
+          check "la page propose de confirmer" true \
+            "$(curl -s $API/pas-moi/$jeton | grep -c '<form' | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          check "contestation acceptee" 200 "$(http_status -X POST $API/pas-moi/$jeton)"
+          check "operation en attente : annulee" refuse "$(sql "SELECT statut FROM versements WHERE id='$vid'")"
+          check "suite enregistree" ANNULEE "$(sql "SELECT suite FROM recus_operation WHERE empreinte='$emp'")"
+          check "lien a usage unique" false \
+            "$(curl -s $API/pas-moi/$jeton | grep -c '<form' | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          check "lien inconnu : page quand meme servie" 200 "$(http_status $API/pas-moi/jeton-qui-n-existe-pas)"
+
+          # --- Operation deja executee : le compte est bloque, le bureau prevenu ---
+          # On ne peut pas annuler ce qui est parti, et on ne promet aucun remboursement.
+          jeton2="jeton-d-essai-de-l-integration-continue-2"
+          emp2=$(printf %s "$jeton2" | sha256sum | cut -d' ' -f1)
+          sql "INSERT INTO recus_operation (type_operation, operation_id, membre_id, montant, libelle, empreinte, date_fin)
+               VALUES ('VERSEMENT', 'operation-deja-executee', '$s_id', 50000, 'epargne', '$emp2', NOW() + INTERVAL '1 hour')" > /dev/null
+          check "contestation apres execution" 200 "$(http_status -X POST $API/pas-moi/$jeton2)"
+          check "compte bloque" t "$(sql "SELECT compte_bloque FROM membres WHERE id='$s_id'")"
+          check "suite enregistree" COMPTE_BLOQUE "$(sql "SELECT suite FROM recus_operation WHERE empreinte='$emp2'")"
+          check "connexion refusee sur un compte bloque" ACCOUNT_BLOCKED \
+            "$(connexion 'sandrine.abega@mutuelle.test' 'Test2026!' $API/api/auth/login-membre | jq -r '.code // empty')"
+          # Le blocage ferme aussi les sessions ouvertes (mecanisme de la tache T10) : sans
+          # cela, celui qui tient le telephone resterait connecte.
+          check "sessions fermees par le blocage" 401 \
+            "$(http_status -H "Authorization: Bearer $s_token" $API/api/membres/$s_id)"
+          check "le secretaire general ne debloque pas" 403 \
+            "$(http_status -X POST -H "Authorization: Bearer $sg_token" $API/api/membres/$s_id/debloquer)"
+          check "deblocage par le tresorier" 200 \
+            "$(http_status -X POST -H "Authorization: Bearer $t_token" $API/api/membres/$s_id/debloquer)"
+          check "connexion de nouveau possible" true \
+            "$(connexion 'sandrine.abega@mutuelle.test' 'Test2026!' $API/api/auth/login-membre | jq -r '(.token | length) > 0')"
 
           { echo "## Niveaux de securite des transactions"; echo; cat otp.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) en echec"; grep -E "ERROR|Exception" otp.log | head -20; exit 1; }

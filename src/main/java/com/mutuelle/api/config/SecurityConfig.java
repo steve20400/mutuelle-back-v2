@@ -65,6 +65,12 @@ public class SecurityConfig {
                 .requestMatchers(Routes.HELLO, "/error", Routes.SWAGGER_UI, Routes.SWAGGER_PAGE, Routes.OPENAPI).permitAll()
                 // Page du contrôle anti-robot : elle s'affiche avant toute connexion (T7).
                 .requestMatchers(HttpMethod.GET, Routes.CAPTCHA).permitAll()
+                // Page « Ce n'est pas moi » (T11) : ouverte depuis un courriel, dans un
+                // navigateur où le titulaire n'est pas connecté. C'est le jeton du lien qui
+                // autorise — 256 bits tirés au sort, valable 24 heures, à usage unique. Les
+                // deux méthodes sont ouvertes : l'affichage ne change rien, seule la
+                // confirmation agit.
+                .requestMatchers(Routes.NOT_ME + "/**").permitAll()
 
                 // Membres : création par le secrétaire général, liste pour le bureau,
                 // fiche et données personnelles pour le membre lui-même ou le bureau.
@@ -75,6 +81,9 @@ public class SecurityConfig {
                 // posée avant celle de « /{membreId}/** », qui laisserait passer tout le bureau
                 // et le membre lui-même.
                 .requestMatchers(HttpMethod.POST, Routes.MEMBERS + "/{membreId}/reinitialiser-mot-de-passe").hasRole(SG)
+                // Rouvrir un compte bloqué après une opération contestée (T11) : le trésorier
+                // et le président, qui sont ceux que la contestation prévient.
+                .requestMatchers(HttpMethod.POST, Routes.MEMBERS + "/{membreId}/debloquer").hasAnyRole(TR, PRESIDENT)
                 .requestMatchers(HttpMethod.PUT, Routes.MEMBERS + "/{membreId}").access(ownerOr(SG))
                 .requestMatchers(Routes.MEMBERS + "/{membreId}", Routes.MEMBERS + "/{membreId}/**").access(ownerOr(BOARD))
                 .requestMatchers(HttpMethod.GET, Routes.PAYMENTS + "/membre/{membreId}").access(ownerOr(BOARD))

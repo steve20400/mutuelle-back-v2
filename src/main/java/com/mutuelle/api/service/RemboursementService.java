@@ -1,6 +1,7 @@
 package com.mutuelle.api.service;
 
 import com.mutuelle.api.entity.Exercice;
+import com.mutuelle.api.entity.TypeOperation;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.error.Messages;
@@ -37,6 +38,9 @@ public class RemboursementService {
 
     @Autowired
     private RemboursementRepository remboursementRepository;
+
+    @Autowired
+    private OperationReceiptService recus;
 
     @Autowired
     private TransactionSecurity transactionSecurity;
@@ -128,6 +132,8 @@ public class RemboursementService {
 
         log.info("[NOTIFICATION - TRESORIER] Demande de remboursement créée pour l'emprunt {} (Membre: {}). Montant: {}",
                 pretId, pret.getMembre().getCouriel(), montant);
+        // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11).
+        recus.emettre(pret.getMembre(), TypeOperation.REMBOURSEMENT, saved.getId(), montant, "remboursement");
 
         return saved;
     }

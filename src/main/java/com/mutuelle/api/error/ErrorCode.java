@@ -124,6 +124,12 @@ public enum ErrorCode {
     PIN_NOT_SET(HttpStatus.CONFLICT),
     /** Cinq mots de passe faux de suite : le compte refuse la connexion (tâche T7). */
     ACCOUNT_LOCKED(HttpStatus.LOCKED),
+    /**
+     * Compte fermé après qu'une opération a été contestée par son titulaire (tâche T11).
+     * Distinct de {@link #ACCOUNT_LOCKED}, qui dure un quart d'heure : celui-ci ne se lève
+     * que lorsque le bureau a traité l'incident.
+     */
+    ACCOUNT_BLOCKED(HttpStatus.LOCKED),
     /** Trop de tentatives depuis cette adresse ou sur cet identifiant (tâche T7). */
     TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS),
     /** La connexion exige la vérification anti-robot, qui n'a pas été fournie (tâche T7). */
