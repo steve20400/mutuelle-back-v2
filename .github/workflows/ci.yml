@@ -643,9 +643,6 @@ jobs:
           # On n'attend QUE ces trois curl : un « wait » sans argument attendrait aussi le
           # serveur lance en arriere-plan, et l'etape resterait bloquee jusqu'a sa limite.
           for pid in $flux_pids; do wait "$pid" || true; done
-          echo "--- debut de flux_bureau.txt ---"; head -c 400 flux_bureau.txt; echo
-          echo "--- debut de flux_membre.txt ---"; head -c 400 flux_membre.txt; echo
-          echo "--- debut de flux_autre.txt ---";  head -c 400 flux_autre.txt;  echo
           check "le bureau recoit l'evenement" 1 \
             "$(grep -c 'PAYMENT_REQUESTED' flux_bureau.txt || true)"
           check "le membre concerne le recoit aussi" 1 \
