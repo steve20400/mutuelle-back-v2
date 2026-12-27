@@ -20,7 +20,6 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 import com.mutuelle.api.error.SecurityErrorWriter;
-import com.mutuelle.api.security.PinStepUpFilter;
 import com.mutuelle.api.security.TokenVersionFilter;
 
 import java.util.Arrays;
@@ -40,7 +39,6 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProperties properties,
                                                    JwtDecoder jwtDecoder,
                                                    SecurityErrorWriter errorWriter,
-                                                   PinStepUpFilter pinStepUpFilter,
                                                    TokenVersionFilter tokenVersionFilter) throws Exception {
         http
             .cors(Customizer.withDefaults())
@@ -117,12 +115,15 @@ public class SecurityConfig {
             // Après l'authentification, et seulement si le jeton est exigé : le code secret
             // avant une opération d'argent (tâche T5). Le filtre a besoin de savoir qui est
             // connecté, il vient donc après la lecture du jeton.
-            // Dans l'ordre, après la lecture du jeton : d'abord refuser les jetons délivrés
-            // avant le dernier changement de mot de passe (tâche T10), ensuite réclamer le code
-            // secret sur les opérations d'argent (tâche T5). Une session fermée doit l'être
-            // avant tout le reste.
-            .addFilterAfter(tokenVersionFilter, BearerTokenAuthenticationFilter.class)
-            .addFilterAfter(pinStepUpFilter, TokenVersionFilter.class);
+            // Après la lecture du jeton : refuser ceux délivrés avant le dernier changement de
+            // mot de passe (tâche T10). Une session fermée doit l'être avant tout le reste.
+            //
+            // Le code secret exigé avant une opération d'argent (tâche T5) n'est plus ici : il
+            // dépend du niveau déclaré sur la méthode du contrôleur (tâche T11), qu'un filtre ne
+            // peut pas lire puisqu'il s'exécute avant que Spring ait choisi la méthode. C'est
+            // SecurityLevelInterceptor qui s'en charge, après le contrôle des rôles et avant la
+            // lecture du corps de la demande.
+            .addFilterAfter(tokenVersionFilter, BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 

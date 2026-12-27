@@ -4,6 +4,8 @@ import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.RemboursementRequest;
 import com.mutuelle.api.entity.Remboursement;
 import com.mutuelle.api.service.RemboursementService;
+import com.mutuelle.api.security.RequiresSecurityLevel;
+import com.mutuelle.api.security.SecurityLevel;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -20,6 +22,7 @@ public class RemboursementController {
     @Autowired
     private RemboursementService remboursementService;
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping
     public ResponseEntity<?> demanderRemboursement(@Valid @RequestBody RemboursementRequest request) {
         Remboursement remboursement = remboursementService.demanderRemboursement(request.getPretId(), request.getMontant());
@@ -31,12 +34,14 @@ public class RemboursementController {
         return ResponseEntity.ok(remboursementService.obtenirRemboursementsEnAttente());
     }
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/{id}/valider")
     public ResponseEntity<?> validerRemboursement(@PathVariable String id) {
         Remboursement remboursement = remboursementService.validerRemboursement(id);
         return ResponseEntity.ok(remboursement);
     }
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/{id}/refuser")
     public ResponseEntity<?> refuserRemboursement(@PathVariable String id) {
         Remboursement remboursement = remboursementService.refuserRemboursement(id);

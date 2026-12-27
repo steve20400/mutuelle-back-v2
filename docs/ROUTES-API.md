@@ -4,7 +4,7 @@ Fichier généré par `scripts/list-routes.py` à partir du code : ne pas modifi
 Adresses de base : `src/main/java/com/mutuelle/api/config/Routes.java`.
 Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 
-**83 routes.**
+**84 routes.**
 
 ## Auth
 
@@ -65,6 +65,12 @@ Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 | GET | `/api/notifications/preferences` |
 | PUT | `/api/notifications/preferences` |
 | POST | `/api/notifications/{id}/read` |
+
+## Otp
+
+| Méthode | Route |
+|---|---|
+| POST | `/api/auth/otp/send-code` |
 
 ## ParametresAide
 

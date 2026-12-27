@@ -177,6 +177,16 @@ public class ParametresGeneraux {
     @Builder.Default
     private BigDecimal montantMinSolidarite = new BigDecimal("500");
 
+    /**
+     * Montant au-dessus duquel une opération devient sensible, quel que soit son type :
+     * code secret <b>et</b> code reçu par courriel (tâche T11). À zéro, seul le niveau
+     * déclaré sur l'opération compte. Se règle en assemblée, d'où sa place ici.
+     */
+    @DecimalMin(value = "0", message = "Le seuil des opérations sensibles ne peut pas être négatif")
+    @Column(name = "seuil_operation_sensible", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal seuilOperationSensible = new BigDecimal("100000.00");
+
     @Column(name = "singleton_guard", nullable = false, unique = true)
     @Builder.Default
     private Byte singletonGuard = 1;

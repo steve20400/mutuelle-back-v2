@@ -11,6 +11,8 @@ import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.error.Messages;
 import com.mutuelle.api.service.MembreService;
 import com.mutuelle.api.service.PasswordChangeService;
+import com.mutuelle.api.security.RequiresSecurityLevel;
+import com.mutuelle.api.security.SecurityLevel;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -47,6 +49,7 @@ public class MembreController {
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PutMapping("/{id}")
     public ResponseEntity<Membre> updateMembre(@PathVariable String id, @Valid @RequestBody Membre membre) {
         Membre updated = membreService.updateMembre(id, membre);

@@ -76,11 +76,13 @@ public class PasswordChangeService {
     private final MailService mails;
     private final LoginAttemptService loginAttempts;
     private final CurrentAccount currentAccount;
+    private final AccountLookup comptes;
 
     public PasswordChangeService(MembreRepository membres, PosteRepository postes,
                                  OneTimeCodeService codes, PasswordService passwords,
                                  PasswordPolicy policy, MailService mails,
-                                 LoginAttemptService loginAttempts, CurrentAccount currentAccount) {
+                                 LoginAttemptService loginAttempts, CurrentAccount currentAccount,
+                                 AccountLookup comptes) {
         this.membres = membres;
         this.postes = postes;
         this.codes = codes;
@@ -89,6 +91,7 @@ public class PasswordChangeService {
         this.mails = mails;
         this.loginAttempts = loginAttempts;
         this.currentAccount = currentAccount;
+        this.comptes = comptes;
     }
 
     // =========================================================================
@@ -103,7 +106,7 @@ public class PasswordChangeService {
      * déjà connecté offrirait un essai illimité sur le mot de passe.</p>
      */
     public void demanderLeChangement(String motDePasseActuel) {
-        PasswordAccount compte = compteCourant();
+        PasswordAccount compte = comptes.courant();
         loginAttempts.requireNotLocked(compte);
         if (motDePasseActuel == null || motDePasseActuel.isBlank()
                 || !passwords.matches(motDePasseActuel, compte.getMotDePasse())) {
@@ -112,7 +115,7 @@ public class PasswordChangeService {
         }
         loginAttempts.recordSuccess(compte);
 
-        Membre titulaire = titulaireVerifie(compte)
+        Membre titulaire = compte.titulaireJoignable()
                 .orElseThrow(() -> new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED));
 
         // Ici le compte est connu et authentifié : un refus pour quota ne révèle rien, et dire
@@ -129,7 +132,7 @@ public class PasswordChangeService {
 
     /** Vérifie le code reçu, écrit le nouveau mot de passe et ferme toutes les sessions. */
     public void confirmerLeChangement(String code, String nouveauMotDePasse) {
-        PasswordAccount compte = compteCourant();
+        PasswordAccount compte = comptes.courant();
         codes.consommer(compte.getTypeCompte(), compte.getId(),
                 CodeUsageUnique.Usage.CHANGEMENT_MOT_DE_PASSE, code);
         appliquer(compte, nouveauMotDePasse, false);
@@ -159,7 +162,7 @@ public class PasswordChangeService {
             return;
         }
         PasswordAccount compte = trouve.get();
-        Optional<Membre> titulaire = titulaireVerifie(compte);
+        Optional<Membre> titulaire = compte.titulaireJoignable();
         if (titulaire.isEmpty()) {
             // Adresse non vérifiée : aucun courriel ne part vers elle, c'est la règle de la
             // tâche T9. Le membre passe par le secrétaire général, qui lui donne un mot de
@@ -271,7 +274,7 @@ public class PasswordChangeService {
         // titulaire recevrait un avis pour un changement qui n'a pas eu lieu ; l'avis l'invite
         // à prévenir le secrétaire général, ce qui ne porte pas à conséquence. L'inverse — un
         // changement effectué sans avertissement — laisserait un vol de compte invisible.
-        titulaireVerifie(compte).ifPresent(titulaire ->
+        compte.titulaireJoignable().ifPresent(titulaire ->
                 MailTextes.motDePasseChange(mails, titulaire, LocalDateTime.now().format(HORODATAGE)));
     }
 
@@ -290,16 +293,6 @@ public class PasswordChangeService {
         compte.setVersionJeton(version + 1);
     }
 
-    /** Le compte du jeton de la demande en cours : un membre, ou un poste du bureau. */
-    private PasswordAccount compteCourant() {
-        String sujet = currentAccount.subject()
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
-        if (currentAccount.isMember()) {
-            return membres.findById(sujet).orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
-        }
-        return postes.findById(sujet).orElseThrow(() -> new BusinessException(ErrorCode.POSITION_NOT_FOUND));
-    }
-
     /** Le compte désigné par cet identifiant de connexion, s'il existe. */
     private Optional<PasswordAccount> chercher(TypeCompte typeCompte, String login) {
         if (login == null || login.isBlank()) {
@@ -309,18 +302,6 @@ public class PasswordChangeService {
             return postes.findByLogin(login.trim()).map(PasswordAccount.class::cast);
         }
         return membres.findByCouriel(login.trim()).map(PasswordAccount.class::cast);
-    }
-
-    /**
-     * Le membre à qui écrire, si son adresse est vérifiée. Vide sinon : tant qu'une adresse
-     * n'est pas vérifiée, rien d'autre que le code de vérification n'y est envoyé (tâche T9).
-     */
-    private static Optional<Membre> titulaireVerifie(PasswordAccount compte) {
-        Membre titulaire = compte.getTitulaire();
-        if (titulaire == null || !Boolean.TRUE.equals(titulaire.getCourrielVerifie())) {
-            return Optional.empty();
-        }
-        return Optional.of(titulaire);
     }
 
     private void enregistrer(PasswordAccount compte) {

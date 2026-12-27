@@ -105,6 +105,8 @@ public class OneTimeCodeService {
 
     /**
      * Vérifie le code saisi et le consomme : accepté, il disparaît et ne peut plus resservir.
+     * Pour les opérations où la consommation doit attendre la réussite, voir
+     * {@link #verifier} et {@link #supprimer}.
      *
      * @throws BusinessException {@link ErrorCode#CODE_NOT_REQUESTED} (409) si aucun code n'est
      *         en cours, {@link ErrorCode#CODE_EXPIRED} (409) passé dix minutes,
@@ -113,6 +115,23 @@ public class OneTimeCodeService {
      *         dans {@code params}
      */
     public void consommer(TypeCompte typeCompte, String compteId, CodeUsageUnique.Usage usage, String code) {
+        verifier(typeCompte, compteId, usage, code);
+        supprimer(typeCompte, compteId, usage);
+    }
+
+    /**
+     * Vérifie le code <b>sans le consommer</b> : il reste utilisable.
+     *
+     * <p>Sert aux opérations sensibles de la tâche T11, où le code est contrôlé avant que la
+     * demande n'atteigne le code métier, et n'est consommé qu'une fois l'opération réussie.
+     * Le consommer dès la vérification obligerait à en demander un nouveau chaque fois qu'une
+     * règle métier refuse la demande — un montant hors des bornes, par exemple — alors que le
+     * code n'y est pour rien.</p>
+     *
+     * <p>Un code faux compte quand même : les cinq essais protègent contre l'essai des
+     * combinaisons, et les compter seulement à la consommation les rendrait sans effet.</p>
+     */
+    public void verifier(TypeCompte typeCompte, String compteId, CodeUsageUnique.Usage usage, String code) {
         CodeUsageUnique ligne = codes
                 .findByTypeCompteAndCompteIdAndUsagePrevu(typeCompte, compteId, usage)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CODE_NOT_REQUESTED));
@@ -130,6 +149,10 @@ public class OneTimeCodeService {
             codes.save(ligne);
             throw new BusinessException(ErrorCode.CODE_INVALID, "remaining", MAX_ESSAIS - ligne.getEssais());
         }
-        codes.delete(ligne);
+    }
+
+    /** Efface le code en cours, vérifié ou non : il ne peut plus resservir. */
+    public void supprimer(TypeCompte typeCompte, String compteId, CodeUsageUnique.Usage usage) {
+        codes.findByTypeCompteAndCompteIdAndUsagePrevu(typeCompte, compteId, usage).ifPresent(codes::delete);
     }
 }

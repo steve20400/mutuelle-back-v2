@@ -5,6 +5,7 @@ import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.entity.IntitulePoste;
 import com.mutuelle.api.security.CurrentAccount;
+import com.mutuelle.api.security.TransactionSecurity;
 import com.mutuelle.api.repository.MembreRepository;
 import com.mutuelle.api.repository.ParametresGenerauxRepository;
 import com.mutuelle.api.repository.VersementRepository;
@@ -44,8 +45,15 @@ public class VersementService {
     @Autowired
     private NotificationEvents evenements;
 
+    @Autowired
+    private TransactionSecurity transactionSecurity;
+
     public Versement demanderInscription(String membreId, BigDecimal montant) {
         currentAccount.requireSelfOrBoard(membreId);
+        // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
+        // en plus le code reçu par courriel (tâche T11) : c'est la somme qui fait le dégât,
+        // pas le nom de l'opération.
+        transactionSecurity.requireSensitiveIfAbove(montant);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
@@ -80,6 +88,10 @@ public class VersementService {
 
     public Versement demanderSolidarite(String membreId, BigDecimal montant) {
         currentAccount.requireSelfOrBoard(membreId);
+        // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
+        // en plus le code reçu par courriel (tâche T11) : c'est la somme qui fait le dégât,
+        // pas le nom de l'opération.
+        transactionSecurity.requireSensitiveIfAbove(montant);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
@@ -115,6 +127,10 @@ public class VersementService {
 
     public Versement demanderEpargne(String membreId, BigDecimal montant) {
         currentAccount.requireSelfOrBoard(membreId);
+        // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
+        // en plus le code reçu par courriel (tâche T11) : c'est la somme qui fait le dégât,
+        // pas le nom de l'opération.
+        transactionSecurity.requireSensitiveIfAbove(montant);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));

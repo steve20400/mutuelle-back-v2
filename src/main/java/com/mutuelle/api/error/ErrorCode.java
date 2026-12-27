@@ -112,6 +112,12 @@ public enum ErrorCode {
      * expirée (tâche T5). Le client redemande le code et renvoie la demande.
      */
     PIN_REQUIRED(HttpStatus.UNAUTHORIZED),
+    /**
+     * Opération sensible : il manque le code reçu par courriel (tâche T11). Distinct de
+     * {@link #PIN_REQUIRED} pour que l'application sache lequel des deux demander — le code
+     * secret se saisit de mémoire, celui-ci s'attend dans une boîte aux lettres.
+     */
+    OTP_REQUIRED(HttpStatus.UNAUTHORIZED),
     /** Un code secret existe déjà : il se change, il ne se recrée pas. */
     PIN_ALREADY_SET(HttpStatus.CONFLICT),
     /** Aucun code secret n'a encore été choisi pour ce compte. */

@@ -7,6 +7,7 @@ import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.repository.MembreRepository;
 import com.mutuelle.api.security.CurrentAccount;
+import com.mutuelle.api.security.TransactionSecurity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,6 +51,9 @@ public class MembreService {
     @Autowired
     private PasswordPolicy passwordPolicy;
 
+    @Autowired
+    private TransactionSecurity transactionSecurity;
+
     public List<Membre> getAllMembres() {
         return membreRepository.findAll();
     }
@@ -88,6 +92,14 @@ public class MembreService {
         Membre existing = membreRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
         
+        // Changer l'adresse ou le téléphone, c'est déplacer l'endroit où arrivent les codes et
+        // les avertissements : c'est le premier geste de qui prend la main sur un compte. D'où
+        // le niveau sensible, et seulement quand la valeur change réellement (tâche T11).
+        if (aChange(existing.getCouriel(), updated.getCouriel())
+                || aChange(existing.getTelephone(), updated.getTelephone())) {
+            transactionSecurity.requireSensitive();
+        }
+
         existing.setNom(updated.getNom());
         existing.setPrenom(updated.getPrenom());
         existing.setCouriel(updated.getCouriel());
@@ -219,5 +231,13 @@ public class MembreService {
         // Propre à cette route : c'est elle qui sert d'activation du compte.
         existing.setCompteVerifie(true);
         return membreRepository.save(existing);
+    }
+
+    /** Vrai si la valeur envoyée est différente de celle enregistrée, espaces et casse mis à part. */
+    private static boolean aChange(String enregistree, String envoyee) {
+        if (envoyee == null) {
+            return false;
+        }
+        return enregistree == null || !enregistree.trim().equalsIgnoreCase(envoyee.trim());
     }
 }

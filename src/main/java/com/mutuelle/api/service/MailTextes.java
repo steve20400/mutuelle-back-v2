@@ -75,6 +75,25 @@ public final class MailTextes {
     }
 
     /**
+     * Code à saisir pour confirmer une opération sensible — retrait, prêt, aide, validation
+     * d'une sortie (tâche T11).
+     *
+     * <p>Celui-ci arrive <b>avant</b> que l'argent bouge : c'est tout son intérêt. Son texte le
+     * dit, pour que la personne comprenne qu'ignorer le message suffit à bloquer l'opération.</p>
+     */
+    public static boolean codeDOperation(MailService mails, Membre membre, String code) {
+        return mails.envoyer(membre.getCouriel(), membre.getLanguePreferee(),
+                "code-verification", "mail.operation.objet",
+                Map.of("titre", "mail.operation.titre",
+                        "bonjour", "mail.code.bonjour",
+                        "explication", "mail.operation.explication",
+                        "duree", "mail.code.duree",
+                        "pasVous", "mail.operation.pasVous",
+                        "pied", PIED),
+                valeursDuCode(membre, code));
+    }
+
+    /**
      * Avertissement envoyé <b>après</b> un changement de mot de passe réussi (tâche T10).
      *
      * <p>C'est le seul moyen qu'a le titulaire d'apprendre qu'on a pris la main sur son compte :

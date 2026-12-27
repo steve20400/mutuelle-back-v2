@@ -15,6 +15,7 @@ import com.mutuelle.api.repository.PretRepository;
 import com.mutuelle.api.repository.RemboursementRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.mutuelle.api.security.TransactionSecurity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,9 @@ public class RemboursementService {
 
     @Autowired
     private RemboursementRepository remboursementRepository;
+
+    @Autowired
+    private TransactionSecurity transactionSecurity;
 
     @Autowired
     private PretRepository pretRepository;
@@ -74,6 +78,10 @@ public class RemboursementService {
     }
 
     public Remboursement demanderRemboursement(String pretId, BigDecimal montant) {
+        // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
+        // en plus le code reçu par courriel (tâche T11) : c'est la somme qui fait le dégât,
+        // pas le nom de l'opération.
+        transactionSecurity.requireSensitiveIfAbove(montant);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Pret pret = pretRepository.findById(pretId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOAN_NOT_FOUND));
