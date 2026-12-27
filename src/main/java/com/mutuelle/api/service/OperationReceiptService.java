@@ -107,8 +107,11 @@ public class OperationReceiptService {
     /**
      * Enregistre le reçu de l'opération et l'envoie au membre, avec son lien de contestation.
      *
-     * <p>Ne lève jamais : un courriel qui ne part pas ne doit pas faire échouer l'opération que
-     * la personne vient de demander. L'échec reste dans les journaux.</p>
+     * <p>L'envoi du courriel ne peut pas faire échouer l'opération que la personne vient de
+     * demander : son échec reste dans les journaux. L'enregistrement du reçu, lui, n'est pas
+     * rattrapé — il se fait dans la transaction de l'opération, et une erreur à cet endroit est
+     * un défaut qu'il faut voir, pas un incident à taire. Le rattraper ne servirait d'ailleurs à
+     * rien : la transaction serait déjà condamnée, et l'opération échouerait à la validation.</p>
      *
      * @param operation nom court de l'opération : {@code epargne}, {@code retrait}, {@code pret}…
      */
@@ -117,25 +120,25 @@ public class OperationReceiptService {
         if (membre == null || operationId == null) {
             return;
         }
-        try {
-            String jeton = nouveauJeton();
-            recus.save(RecuOperation.builder()
-                    .typeOperation(type)
-                    .operationId(operationId)
-                    .membre(membre)
-                    .montant(montant == null ? BigDecimal.ZERO : montant)
-                    .libelle(operation)
-                    .empreinte(empreinte(jeton))
-                    .dateFin(LocalDateTime.now().plus(VALIDITE))
-                    .build());
+        String jeton = nouveauJeton();
+        recus.save(RecuOperation.builder()
+                .typeOperation(type)
+                .operationId(operationId)
+                .membre(membre)
+                .montant(montant == null ? BigDecimal.ZERO : montant)
+                .libelle(operation)
+                .empreinte(empreinte(jeton))
+                .dateFin(LocalDateTime.now().plus(VALIDITE))
+                .build());
 
-            // Rien ne part vers une adresse non confirmée (tâche T9). Le reçu existe quand même :
-            // il porte le lien, que le bureau peut retrouver, et servira au registre (tâche T13).
-            if (!Boolean.TRUE.equals(membre.getCourrielVerifie())) {
-                log.debug("[RECU] Membre {} sans adresse confirmee : recu enregistre, courriel non envoye",
-                        membre.getId());
-                return;
-            }
+        // Rien ne part vers une adresse non confirmée (tâche T9). Le reçu existe quand même :
+        // il porte le lien, que le bureau peut retrouver, et servira au registre (tâche T13).
+        if (!Boolean.TRUE.equals(membre.getCourrielVerifie())) {
+            log.debug("[RECU] Membre {} sans adresse confirmee : recu enregistre, courriel non envoye",
+                    membre.getId());
+            return;
+        }
+        try {
             Locale langue = Locale.forLanguageTag(
                     membre.getLanguePreferee() == null || membre.getLanguePreferee().isBlank()
                             ? "fr" : membre.getLanguePreferee());
@@ -144,7 +147,9 @@ public class OperationReceiptService {
                 log.warn("[RECU] Recu non parti vers le membre {}", membre.getId());
             }
         } catch (RuntimeException e) {
-            log.error("[RECU] Recu non emis pour l'operation {} du membre {}", operationId, membre.getId(), e);
+            // Mise en page, modèle, adresse d'expédition : rien de tout cela ne touche la base,
+            // et rien de tout cela ne justifie de refuser l'opération à la personne.
+            log.error("[RECU] Courriel du recu non compose pour l'operation {}", operationId, e);
         }
     }
 
@@ -195,7 +200,9 @@ public class OperationReceiptService {
      * pas faite. Les routes du bureau exigent d'ailleurs un exercice ouvert et un rôle, dont
      * cette page ne dispose pas — c'est le jeton du lien qui l'autorise.</p>
      *
-     * @return vrai si l'opération a pu être annulée, faux si elle était déjà exécutée
+     * @return vrai si l'opération a pu être annulée, faux si elle ne peut plus l'être — déjà
+     *         validée, déjà refusée, ou introuvable. Dans le doute, on ne dit pas « annulé » :
+     *         le compte est bloqué et le bureau prévenu, ce qui est le côté prudent.
      */
     private boolean annulerSiEnAttente(RecuOperation recu) {
         return switch (recu.getTypeOperation()) {
