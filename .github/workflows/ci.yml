@@ -514,7 +514,11 @@ jobs:
                -d '{"jeton":"jeton-de-verification","plateforme":"android","langue":"fr"}' $NOTIF/devices)"
           check "oublier le telephone" 204 \
             "$(http_status -X DELETE -H "Authorization: Bearer $member_token" $NOTIF/devices/jeton-de-verification)"
-          check "preferences : un reglage par type" 8 \
+          # Le nombre attendu est compte dans l'enumeration elle-meme : ecrit en dur, il
+          # faudrait penser a le corriger a chaque type ajoute, et la verification tomberait
+          # pour une raison qui n'a rien a voir avec ce qu'elle controle.
+          types_notification=$(grep -cE '^    [A-Z_]+\("' src/main/java/com/mutuelle/api/entity/TypeNotification.java)
+          check "preferences : un reglage par type" "$types_notification" \
             "$(curl -s -H "Authorization: Bearer $member_token" $NOTIF/preferences | jq 'length')"
           check "preferences : envoi actif par defaut" true \
             "$(curl -s -H "Authorization: Bearer $member_token" $NOTIF/preferences | jq -r '.[0].push')"
