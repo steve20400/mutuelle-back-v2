@@ -78,11 +78,13 @@ public class TransactionSecurity {
         if (montant == null) {
             return;
         }
-        BigDecimal seuil = parametres.seuilOperationSensible();
-        if (seuil != null && seuil.signum() > 0 && montant.compareTo(seuil) > 0) {
-            log.debug("[OPERATION] Montant {} au-dessus du seuil {} : confirmation exigee", montant, seuil);
-            requireSensitive();
-        }
+        parametres.seuilOperationSensible()
+                // Un seuil à zéro ne s'applique pas : seul le niveau déclaré compte alors.
+                .filter(seuil -> seuil.signum() > 0 && montant.compareTo(seuil) > 0)
+                .ifPresent(seuil -> {
+                    log.debug("[OPERATION] Montant {} au-dessus du seuil {} : confirmation exigee", montant, seuil);
+                    requireSensitive();
+                });
     }
 
     /** Consomme le code de confirmation une fois l'opération réellement enregistrée. */
