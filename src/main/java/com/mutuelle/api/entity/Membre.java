@@ -108,6 +108,17 @@ public class Membre implements PinHolder, LockableAccount {
     @Builder.Default
     private String languePreferee = "fr";
 
+    // --- Vérification de l'adresse courriel (tâche T9) -----------------------
+    // Tant qu'elle n'est pas vérifiée, rien d'autre que le code n'y est envoyé : sur les
+    // 61 vrais membres, 42 ont une adresse fictive saisie pour remplir le formulaire.
+
+    @Column(name = "courriel_verifie", nullable = false)
+    @Builder.Default
+    private Boolean courrielVerifie = false;
+
+    @Column(name = "date_verification_courriel")
+    private LocalDateTime dateVerificationCourriel;
+
     // --- Code secret du compte (tâche T4) -----------------------------------
     // Jamais en clair, jamais renvoyé : seul le serveur le vérifie.
 

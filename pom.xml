@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.mutuelle</groupId>
 	<artifactId>api</artifactId>
-	<version>1.13.0</version>
+	<version>1.14.0</version>
 	<name>api</name>
 	<description>API for Mutuelle application</description>
 	<url/>
@@ -131,6 +131,13 @@
 			<groupId>com.google.firebase</groupId>
 			<artifactId>firebase-admin</artifactId>
 			<version>9.9.0</version>
+		</dependency>
+		<!-- Modeles des courriels (tache T9). Ils vivent dans templates/mail/, en
+		     francais et en anglais : on change le texte d'un courriel sans toucher au
+		     Java, comme pour les messages de l'application. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-thymeleaf</artifactId>
 		</dependency>
 	</dependencies>
 

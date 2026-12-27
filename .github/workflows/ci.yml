@@ -321,6 +321,26 @@ jobs:
             -d "{\"membreId\":\"$member_id\",\"montant\":\"abc\"}" $API/api/versements/epargne)
           check "« abc » : montant illisible" AMOUNT_INVALID_FORMAT "$(echo "$lettres" | jq -r '.code // empty')"
 
+          # --- Tache T9 : verification de l'adresse courriel ---
+          MAILS=$API/api/auth/email
+          # L'envoi rend reellement le modele : une faute de mise en page ferait echouer ici,
+          # et non devant un membre. Sans cle Brevo, le courriel est seulement journalise.
+          check "demander un code" 200 "$(http_status -X POST -H "Authorization: Bearer $member_token" $MAILS/send-code)"
+          check "code faux refuse" CODE_INVALID \
+            "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d '{"code":"000000"}' $MAILS/verify | jq -r '.code // empty')"
+          check "essais restants annonces" 4 \
+            "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d '{"code":"000001"}' $MAILS/verify | jq -r '.params.remaining // empty')"
+          check "code mal forme refuse" VALIDATION_FAILED \
+            "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d '{"code":"12"}' $MAILS/verify | jq -r '.code // empty')"
+          check "rien sans jeton de connexion" 401 "$(http_status -X POST $MAILS/send-code)"
+          # Le code n'est jamais renvoye par l'API : il n'existe qu'en empreinte et dans le
+          # courriel. La reponse ne doit donc contenir aucune suite de six chiffres.
+          check "le code n'est pas renvoye par l'API" true \
+            "$(curl -s -X POST -H "Authorization: Bearer $member_token" $MAILS/send-code | grep -c -E '[0-9]{6}' | sed 's/^0$/true/;s/^[1-9].*/false/')"
+
           # --- Tache T8 : notifications ---
           NOTIF=$API/api/notifications
           # Le centre de notifications est deja rempli : les demandes d'epargne envoyees

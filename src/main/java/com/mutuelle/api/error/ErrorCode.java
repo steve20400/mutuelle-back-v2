@@ -118,6 +118,18 @@ public enum ErrorCode {
     REPAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),
     AID_TYPE_NOT_FOUND(HttpStatus.NOT_FOUND),
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND),
+
+    // --- Codes envoyés par courriel (tâche T9) -------------------------------
+    /** L'adresse est déjà vérifiée : il n'y a rien à confirmer. */
+    EMAIL_ALREADY_VERIFIED(HttpStatus.CONFLICT),
+    /** Aucun code n'a été demandé, ou il a déjà servi. */
+    CODE_NOT_REQUESTED(HttpStatus.CONFLICT),
+    /** Le code a dépassé sa durée de validité. */
+    CODE_EXPIRED(HttpStatus.CONFLICT),
+    /** Code incorrect ; les essais restants sont dans {@code params}. */
+    CODE_INVALID(HttpStatus.BAD_REQUEST),
+    /** Trop d'essais sur ce code : il faut en demander un nouveau. */
+    CODE_TOO_MANY_ATTEMPTS(HttpStatus.CONFLICT),
     POSITION_VACANT(HttpStatus.NOT_FOUND),
     /** Adresse inconnue : renvoyée dans la même forme que le reste, et non en page HTML. */
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND),
