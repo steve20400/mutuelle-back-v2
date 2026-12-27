@@ -1,5 +1,7 @@
 package com.mutuelle.api.entity;
 
+import java.util.Optional;
+
 /**
  * Compte qui possède un mot de passe : un membre, ou un poste du bureau (tâche T10).
  *
@@ -45,4 +47,20 @@ public interface PasswordAccount extends LockableAccount {
      * un compte du bureau. C'est de lui que viennent l'adresse, la langue et le prénom.
      */
     Membre getTitulaire();
+
+    /**
+     * Le membre à qui on a le droit d'écrire : le titulaire, si son adresse est confirmée.
+     *
+     * <p>Vide sinon, et c'est la règle de la tâche T9 : tant qu'une adresse n'est pas
+     * confirmée, rien d'autre que le code de vérification n'y est envoyé. 42 des 61 membres
+     * ont une adresse fictive ; leur écrire ferait rejeter nos envois et abîmerait la
+     * réputation du domaine d'expédition.</p>
+     */
+    default Optional<Membre> titulaireJoignable() {
+        Membre titulaire = getTitulaire();
+        if (titulaire == null || !Boolean.TRUE.equals(titulaire.getCourrielVerifie())) {
+            return Optional.empty();
+        }
+        return Optional.of(titulaire);
+    }
 }

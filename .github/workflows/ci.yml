@@ -514,7 +514,11 @@ jobs:
                -d '{"jeton":"jeton-de-verification","plateforme":"android","langue":"fr"}' $NOTIF/devices)"
           check "oublier le telephone" 204 \
             "$(http_status -X DELETE -H "Authorization: Bearer $member_token" $NOTIF/devices/jeton-de-verification)"
-          check "preferences : un reglage par type" 8 \
+          # Le nombre attendu est compte dans l'enumeration elle-meme : ecrit en dur, il
+          # faudrait penser a le corriger a chaque type ajoute, et la verification tomberait
+          # pour une raison qui n'a rien a voir avec ce qu'elle controle.
+          types_notification=$(grep -cE '^    [A-Z_]+\("' src/main/java/com/mutuelle/api/entity/TypeNotification.java)
+          check "preferences : un reglage par type" "$types_notification" \
             "$(curl -s -H "Authorization: Bearer $member_token" $NOTIF/preferences | jq 'length')"
           check "preferences : envoi actif par defaut" true \
             "$(curl -s -H "Authorization: Bearer $member_token" $NOTIF/preferences | jq -r '.[0].push')"
@@ -694,6 +698,216 @@ jobs:
 
           { echo "## Code secret exige sur les operations d'argent"; echo; cat pin.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) en echec"; grep -E "ERROR|Exception" pin.log | head -20; exit 1; }
+
+      - name: "Niveaux de securite des transactions (tache T11)"
+        if: steps.startup.outputs.result == 'demarree'
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_NAME: mutuelle_ci
+          DB_USER: mutuelle_ci
+          DB_PASSWORD: mutuelle_ci
+          SECURITY_JWT_REQUIRED: "true"
+          SECURITY_PIN_REQUIRED: "true"
+          SECURITY_OTP_REQUIRED: "true"
+          SECURITY_RATE_LIMIT_ENABLED: "false"
+          # Pour psql : les recus portent un jeton que l'API ne renvoie jamais, et qui
+          # n'existe que dans le courriel. Le parcours de contestation se verifie donc en
+          # posant un recu d'essai directement en base, avec un jeton connu.
+          PGPASSWORD: mutuelle_ci
+          SECURITY_JWT_SECRET: valeur-de-test-uniquement-pour-l-integration-continue
+          FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/test-data
+        run: |
+          # Etape a part : c'est la seule ou le code recu par courriel est exige. Les autres
+          # tournent avec SECURITY_OTP_REQUIRED a false, qui est le reglage de production tant
+          # que l'application n'envoie pas l'en-tete X-Otp-Code.
+          kill "$(cat app.pid)" 2>/dev/null || true
+          sleep 5
+          java -jar target/*.jar > otp.log 2>&1 &
+          echo $! > app.pid
+          for i in $(seq 1 100); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/hello)" = "200" ] && break
+            sleep 3
+          done
+          API=http://localhost:8080
+          failures=0
+          check() {
+            if [ "$2" = "$3" ]; then echo "OK      $1 ($3)"; else echo "::error title=Verification en echec::$1 : attendu $2, obtenu $3"; failures=$((failures + 1)); fi
+            echo "| $1 | $2 | $3 |" >> otp.md
+          }
+          http_status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          echo "| Verification | Attendu | Obtenu |" > otp.md
+          echo "|---|---|---|" >> otp.md
+
+          connexion() { curl -s -H 'Content-Type: application/json' -d "{\"login\":\"$1\",\"password\":\"$2\"}" "$3"; }
+          # Un code secret sur chaque compte : sans code choisi, il n'y a rien a prouver, et
+          # les verifications ci-dessous passeraient sans rien verifier.
+          pose_le_code() { # jeton, code
+            curl -s -o /dev/null -X POST -H "Authorization: Bearer $1" -H 'Content-Type: application/json' \
+              -d "{\"password\":\"Test2026!\",\"newPin\":\"$2\"}" $API/api/auth/pin/reset
+            curl -s -X POST -H "Authorization: Bearer $1" -H 'Content-Type: application/json' \
+              -d "{\"pin\":\"$2\"}" $API/api/auth/pin/verify | jq -r '.pinToken // empty'
+          }
+
+          # Sandrine : adresse confirmee par le jeu d'essai, donc elle peut recevoir un code.
+          sandrine=$(connexion 'sandrine.abega@mutuelle.test' 'Test2026!' $API/api/auth/login-membre)
+          s_token=$(echo "$sandrine" | jq -r '.token // empty')
+          s_id=$(echo "$sandrine" | jq -r '.data.id')
+          s_pin=$(pose_le_code "$s_token" 4321)
+          check "preuve de code secret obtenue" true "$([ -n "$s_pin" ] && echo true || echo false)"
+          tresor=$(connexion 'tresorier@mutuelle.test' 'Test2026!' $API/api/auth/login-administration)
+          t_token=$(echo "$tresor" | jq -r '.token // empty')
+          t_pin=$(pose_le_code "$t_token" 5678)
+          sg=$(connexion 'secretaire.general@mutuelle.test' 'Test2026!' $API/api/auth/login-administration)
+          sg_token=$(echo "$sg" | jq -r '.token // empty')
+          sg_pin=$(pose_le_code "$sg_token" 9876)
+
+          # --- Le filet : TOUTES les operations d'argent reclament le code secret ---
+          # La liste d'adresses tenue a la main a disparu avec le filtre ; le niveau est
+          # maintenant declare sur la methode. Si une annotation manque, c'est ici qu'on
+          # l'apprend, et non en production.
+          exige_le_code() { # libelle, jeton, adresse
+            check "code secret exige : $1" PIN_REQUIRED \
+              "$(curl -s -X POST -H "Authorization: Bearer $2" -H 'Content-Type: application/json' -d '{}' "$3" | jq -r '.code // empty')"
+          }
+          exige_le_code "versement d'inscription"   "$s_token"  $API/api/versements/inscription
+          exige_le_code "versement de solidarite"   "$s_token"  $API/api/versements/solidarite
+          exige_le_code "versement d'epargne"       "$s_token"  $API/api/versements/epargne
+          exige_le_code "demande de pret"           "$s_token"  $API/api/sorties/demande-pret
+          exige_le_code "demande de retrait"        "$s_token"  $API/api/sorties/demande-retrait
+          exige_le_code "demande d'aide"            "$s_token"  $API/api/sorties/demande-aide
+          exige_le_code "demande de remboursement"  "$s_token"  $API/api/remboursements
+          exige_le_code "versement accepte"         "$t_token"  $API/api/versements/x/accepter
+          exige_le_code "versement refuse"          "$t_token"  $API/api/versements/x/refuser
+          exige_le_code "sortie acceptee (tresor)"  "$t_token"  $API/api/sorties/x/accepter-tr
+          exige_le_code "sortie refusee (tresor)"   "$t_token"  $API/api/sorties/x/refuser-tr
+          exige_le_code "remboursement valide"      "$t_token"  $API/api/remboursements/x/valider
+          exige_le_code "remboursement refuse"      "$t_token"  $API/api/remboursements/x/refuser
+          exige_le_code "sortie acceptee (SG)"      "$sg_token" $API/api/sorties/x/accepter-sg
+          exige_le_code "sortie refusee (SG)"       "$sg_token" $API/api/sorties/x/refuser-sg
+
+          # --- Niveau 3 : le code recu par courriel, en plus du code secret ---
+          retrait="{\"membreId\":\"$s_id\",\"montant\":1000}"
+          sans_code=$(curl -s -w '\n%{http_code}' -X POST -H "Authorization: Bearer $s_token" \
+            -H "X-Pin-Token: $s_pin" -H 'Content-Type: application/json' -d "$retrait" $API/api/sorties/demande-retrait)
+          check "retrait : code de confirmation exige" 401 "$(echo "$sans_code" | tail -1)"
+          check "retrait : code renvoye" OTP_REQUIRED "$(echo "$sans_code" | sed '$d' | jq -r '.code // empty')"
+          check "demande du code de confirmation" 200 \
+            "$(http_status -X POST -H "Authorization: Bearer $s_token" $API/api/auth/otp/send-code)"
+          check "courriel du code d'operation compose" true \
+            "$(grep -cF 'Votre code pour confirmer une' otp.log | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          check "retrait : code de confirmation faux" CODE_INVALID \
+            "$(curl -s -X POST -H "Authorization: Bearer $s_token" -H "X-Pin-Token: $s_pin" \
+               -H 'X-Otp-Code: 000000' -H 'Content-Type: application/json' -d "$retrait" \
+               $API/api/sorties/demande-retrait | jq -r '.code // empty')"
+          # Le code n'est jamais renvoye par l'API : il n'existe que dans le courriel.
+          check "le code d'operation n'est pas renvoye" true \
+            "$(curl -s -X POST -H "Authorization: Bearer $s_token" $API/api/auth/otp/send-code | grep -c -E '[0-9]{6}' | sed 's/^0$/true/;s/^[1-9].*/false/')"
+
+          # --- Niveau 2 : le code secret suffit, pas de code de confirmation ---
+          check "epargne : le code secret suffit" 201 \
+            "$(http_status -X POST -H "Authorization: Bearer $s_token" -H "X-Pin-Token: $s_pin" \
+               -H 'Content-Type: application/json' -d "{\"membreId\":\"$s_id\",\"montant\":1000}" $API/api/versements/epargne)"
+
+          # --- Le seuil regle en assemblee eleve une operation courante au niveau 3 ---
+          # C'est la somme qui fait le degat, pas le nom de l'operation.
+          parametres=$(curl -s -H "Authorization: Bearer $sg_token" $API/api/parametres)
+          curl -s -o /dev/null -X PUT -H "Authorization: Bearer $sg_token" -H 'Content-Type: application/json' \
+            -d "$(echo "$parametres" | jq '.seuilOperationSensible = 500')" $API/api/parametres
+          check "seuil enregistre" 500 \
+            "$(curl -s -H "Authorization: Bearer $sg_token" $API/api/parametres | jq -r '.seuilOperationSensible | floor')"
+          check "epargne au-dessus du seuil : confirmation exigee" OTP_REQUIRED \
+            "$(curl -s -X POST -H "Authorization: Bearer $s_token" -H "X-Pin-Token: $s_pin" \
+               -H 'Content-Type: application/json' -d "{\"membreId\":\"$s_id\",\"montant\":1000}" \
+               $API/api/versements/epargne | jq -r '.code // empty')"
+          curl -s -o /dev/null -X PUT -H "Authorization: Bearer $sg_token" -H 'Content-Type: application/json' \
+            -d "$(echo "$parametres" | jq '.seuilOperationSensible = 100000')" $API/api/parametres
+
+          # --- Les comptes sans adresse confirmee en sont dispenses ---
+          # 42 des 61 membres sont dans ce cas : exiger d'eux un code qu'ils ne peuvent pas
+          # recevoir reviendrait a leur interdire tout retrait. La protection s'allume compte
+          # par compte, a mesure que les adresses se confirment.
+          fumee=$(connexion 'fumee@ci.test' 'MonMot2Passe!' $API/api/auth/login-membre)
+          f_token=$(echo "$fumee" | jq -r '.token // empty')
+          f_id=$(echo "$fumee" | jq -r '.data.id')
+          curl -s -o /dev/null -X POST -H "Authorization: Bearer $f_token" -H 'Content-Type: application/json' \
+            -d '{"password":"MonMot2Passe!","newPin":"1234"}' $API/api/auth/pin/reset
+          f_pin=$(curl -s -X POST -H "Authorization: Bearer $f_token" -H 'Content-Type: application/json' \
+            -d '{"pin":"1234"}' $API/api/auth/pin/verify | jq -r '.pinToken // empty')
+          f_code=$(curl -s -X POST -H "Authorization: Bearer $f_token" -H "X-Pin-Token: $f_pin" \
+            -H 'Content-Type: application/json' -d "{\"membreId\":\"$f_id\",\"montant\":1000}" \
+            $API/api/sorties/demande-retrait | jq -r '.code // empty')
+          check "adresse non confirmee : pas de code exige" true \
+            "$([ "$f_code" != "OTP_REQUIRED" ] && echo true || echo false)"
+          check "adresse non confirmee : pas de code a demander non plus" EMAIL_NOT_VERIFIED \
+            "$(curl -s -X POST -H "Authorization: Bearer $f_token" $API/api/auth/otp/send-code | jq -r '.code // empty')"
+
+          # --- Le role passe avant la demande de code ---
+          # Nouvel ordre voulu : on ne reclame pas un code pour une operation que la personne
+          # n'a de toute facon pas le droit de faire.
+          check "role insuffisant avant code secret" FORBIDDEN_ROLE \
+            "$(curl -s -X POST -H "Authorization: Bearer $s_token" -H 'Content-Type: application/json' -d '{}' \
+               $API/api/sorties/x/accepter-tr | jq -r '.code // empty')"
+
+          # --- Les lectures restent au niveau 1 ---
+          check "lecture d'un solde sans aucun code" 200 \
+            "$(http_status -H "Authorization: Bearer $s_token" $API/api/membres/$s_id/solde-total)"
+
+          # --- Le recu envoye apres l'operation ---
+          # Les codes exiges AVANT ne valent que si la personne est prevenue de ce qui s'est
+          # passe sur son compte : une protection qu'on ne peut pas constater ne sert qu'a
+          # ceux qui la contournent.
+          check "recu de l'operation compose" true \
+            "$(grep -cE 'de votre op' otp.log | sed 's/^0$/false/;s/^[1-9].*/true/')"
+
+          # --- Le lien « Ce n'est pas moi » ---
+          # Le jeton du lien n'est jamais renvoye par l'API : il n'existe que dans le courriel.
+          # On pose donc un recu d'essai en base, avec un jeton connu, pour suivre le parcours.
+          sql() { psql -h 127.0.0.1 -U mutuelle_ci -d mutuelle_ci -tAc "$1" | tr -d ' '; }
+          vid=$(sql "SELECT id FROM versements WHERE membre_id='$s_id' AND statut='en_attente' AND raison='epargne' LIMIT 1")
+          check "un versement en attente a contester" true "$([ -n "$vid" ] && echo true || echo false)"
+          jeton="jeton-d-essai-de-l-integration-continue-1"
+          emp=$(printf %s "$jeton" | sha256sum | cut -d' ' -f1)
+          sql "INSERT INTO recus_operation (type_operation, operation_id, membre_id, montant, libelle, empreinte, date_fin)
+               VALUES ('VERSEMENT', '$vid', '$s_id', 1000, 'epargne', '$emp', NOW() + INTERVAL '1 hour')" > /dev/null
+          check "page de contestation ouverte sans jeton de connexion" 200 "$(http_status $API/pas-moi/$jeton)"
+          # L'affichage ne doit RIEN changer : les logiciels de messagerie visitent les adresses
+          # des courriels pour en preparer l'apercu. Un lien qui agirait au premier appel
+          # annulerait l'operation sans que personne n'ait clique.
+          check "l'affichage seul ne change rien" en_attente "$(sql "SELECT statut FROM versements WHERE id='$vid'")"
+          check "la page propose de confirmer" true \
+            "$(curl -s $API/pas-moi/$jeton | grep -c '<form' | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          check "contestation acceptee" 200 "$(http_status -X POST $API/pas-moi/$jeton)"
+          check "operation en attente : annulee" refuse "$(sql "SELECT statut FROM versements WHERE id='$vid'")"
+          check "suite enregistree" ANNULEE "$(sql "SELECT suite FROM recus_operation WHERE empreinte='$emp'")"
+          check "lien a usage unique" false \
+            "$(curl -s $API/pas-moi/$jeton | grep -c '<form' | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          check "lien inconnu : page quand meme servie" 200 "$(http_status $API/pas-moi/jeton-qui-n-existe-pas)"
+
+          # --- Operation deja executee : le compte est bloque, le bureau prevenu ---
+          # On ne peut pas annuler ce qui est parti, et on ne promet aucun remboursement.
+          jeton2="jeton-d-essai-de-l-integration-continue-2"
+          emp2=$(printf %s "$jeton2" | sha256sum | cut -d' ' -f1)
+          sql "INSERT INTO recus_operation (type_operation, operation_id, membre_id, montant, libelle, empreinte, date_fin)
+               VALUES ('VERSEMENT', 'operation-deja-executee', '$s_id', 50000, 'epargne', '$emp2', NOW() + INTERVAL '1 hour')" > /dev/null
+          check "contestation apres execution" 200 "$(http_status -X POST $API/pas-moi/$jeton2)"
+          check "compte bloque" t "$(sql "SELECT compte_bloque FROM membres WHERE id='$s_id'")"
+          check "suite enregistree" COMPTE_BLOQUE "$(sql "SELECT suite FROM recus_operation WHERE empreinte='$emp2'")"
+          check "connexion refusee sur un compte bloque" ACCOUNT_BLOCKED \
+            "$(connexion 'sandrine.abega@mutuelle.test' 'Test2026!' $API/api/auth/login-membre | jq -r '.code // empty')"
+          # Le blocage ferme aussi les sessions ouvertes (mecanisme de la tache T10) : sans
+          # cela, celui qui tient le telephone resterait connecte.
+          check "sessions fermees par le blocage" 401 \
+            "$(http_status -H "Authorization: Bearer $s_token" $API/api/membres/$s_id)"
+          check "le secretaire general ne debloque pas" 403 \
+            "$(http_status -X POST -H "Authorization: Bearer $sg_token" $API/api/membres/$s_id/debloquer)"
+          check "deblocage par le tresorier" 200 \
+            "$(http_status -X POST -H "Authorization: Bearer $t_token" $API/api/membres/$s_id/debloquer)"
+          check "connexion de nouveau possible" true \
+            "$(connexion 'sandrine.abega@mutuelle.test' 'Test2026!' $API/api/auth/login-membre | jq -r '(.token | length) > 0')"
+
+          { echo "## Niveaux de securite des transactions"; echo; cat otp.md; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) en echec"; grep -E "ERROR|Exception" otp.log | head -20; exit 1; }
 
       - name: "Anti-robot : limitation et verrouillage (tache T7)"
         if: steps.startup.outputs.result == 'demarree'

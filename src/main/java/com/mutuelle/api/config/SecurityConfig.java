@@ -20,7 +20,6 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 import com.mutuelle.api.error.SecurityErrorWriter;
-import com.mutuelle.api.security.PinStepUpFilter;
 import com.mutuelle.api.security.TokenVersionFilter;
 
 import java.util.Arrays;
@@ -40,7 +39,6 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProperties properties,
                                                    JwtDecoder jwtDecoder,
                                                    SecurityErrorWriter errorWriter,
-                                                   PinStepUpFilter pinStepUpFilter,
                                                    TokenVersionFilter tokenVersionFilter) throws Exception {
         http
             .cors(Customizer.withDefaults())
@@ -67,6 +65,12 @@ public class SecurityConfig {
                 .requestMatchers(Routes.HELLO, "/error", Routes.SWAGGER_UI, Routes.SWAGGER_PAGE, Routes.OPENAPI).permitAll()
                 // Page du contrôle anti-robot : elle s'affiche avant toute connexion (T7).
                 .requestMatchers(HttpMethod.GET, Routes.CAPTCHA).permitAll()
+                // Page « Ce n'est pas moi » (T11) : ouverte depuis un courriel, dans un
+                // navigateur où le titulaire n'est pas connecté. C'est le jeton du lien qui
+                // autorise — 256 bits tirés au sort, valable 24 heures, à usage unique. Les
+                // deux méthodes sont ouvertes : l'affichage ne change rien, seule la
+                // confirmation agit.
+                .requestMatchers(Routes.NOT_ME + "/**").permitAll()
 
                 // Membres : création par le secrétaire général, liste pour le bureau,
                 // fiche et données personnelles pour le membre lui-même ou le bureau.
@@ -77,6 +81,9 @@ public class SecurityConfig {
                 // posée avant celle de « /{membreId}/** », qui laisserait passer tout le bureau
                 // et le membre lui-même.
                 .requestMatchers(HttpMethod.POST, Routes.MEMBERS + "/{membreId}/reinitialiser-mot-de-passe").hasRole(SG)
+                // Rouvrir un compte bloqué après une opération contestée (T11) : le trésorier
+                // et le président, qui sont ceux que la contestation prévient.
+                .requestMatchers(HttpMethod.POST, Routes.MEMBERS + "/{membreId}/debloquer").hasAnyRole(TR, PRESIDENT)
                 .requestMatchers(HttpMethod.PUT, Routes.MEMBERS + "/{membreId}").access(ownerOr(SG))
                 .requestMatchers(Routes.MEMBERS + "/{membreId}", Routes.MEMBERS + "/{membreId}/**").access(ownerOr(BOARD))
                 .requestMatchers(HttpMethod.GET, Routes.PAYMENTS + "/membre/{membreId}").access(ownerOr(BOARD))
@@ -117,12 +124,15 @@ public class SecurityConfig {
             // Après l'authentification, et seulement si le jeton est exigé : le code secret
             // avant une opération d'argent (tâche T5). Le filtre a besoin de savoir qui est
             // connecté, il vient donc après la lecture du jeton.
-            // Dans l'ordre, après la lecture du jeton : d'abord refuser les jetons délivrés
-            // avant le dernier changement de mot de passe (tâche T10), ensuite réclamer le code
-            // secret sur les opérations d'argent (tâche T5). Une session fermée doit l'être
-            // avant tout le reste.
-            .addFilterAfter(tokenVersionFilter, BearerTokenAuthenticationFilter.class)
-            .addFilterAfter(pinStepUpFilter, TokenVersionFilter.class);
+            // Après la lecture du jeton : refuser ceux délivrés avant le dernier changement de
+            // mot de passe (tâche T10). Une session fermée doit l'être avant tout le reste.
+            //
+            // Le code secret exigé avant une opération d'argent (tâche T5) n'est plus ici : il
+            // dépend du niveau déclaré sur la méthode du contrôleur (tâche T11), qu'un filtre ne
+            // peut pas lire puisqu'il s'exécute avant que Spring ait choisi la méthode. C'est
+            // SecurityLevelInterceptor qui s'en charge, après le contrôle des rôles et avant la
+            // lecture du corps de la demande.
+            .addFilterAfter(tokenVersionFilter, BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 

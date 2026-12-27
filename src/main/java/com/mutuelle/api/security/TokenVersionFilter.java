@@ -40,9 +40,9 @@ import java.util.Optional;
  * invalider — c'est-à-dire d'une fenêtre pendant laquelle un jeton révoqué passerait encore.
  * Pour une mutuelle d'une soixantaine de membres, la lecture est le bon marché.</p>
  *
- * <p>Comme {@code PinStepUpFilter}, ce filtre n'est installé que lorsque le jeton est exigé :
- * {@code SecurityConfig} s'arrête avant de l'ajouter quand {@code SECURITY_JWT_REQUIRED=false}.
- * Il n'y a alors aucune demande authentifiée, donc rien à contrôler.</p>
+ * <p>Ce filtre n'est installé que lorsque le jeton est exigé : {@code SecurityConfig} s'arrête
+ * avant de l'ajouter quand {@code SECURITY_JWT_REQUIRED=false}. Il n'y a alors aucune demande
+ * authentifiée, donc rien à contrôler.</p>
  */
 @Component
 public class TokenVersionFilter extends OncePerRequestFilter {

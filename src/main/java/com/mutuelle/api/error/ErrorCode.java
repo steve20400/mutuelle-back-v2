@@ -112,12 +112,24 @@ public enum ErrorCode {
      * expirée (tâche T5). Le client redemande le code et renvoie la demande.
      */
     PIN_REQUIRED(HttpStatus.UNAUTHORIZED),
+    /**
+     * Opération sensible : il manque le code reçu par courriel (tâche T11). Distinct de
+     * {@link #PIN_REQUIRED} pour que l'application sache lequel des deux demander — le code
+     * secret se saisit de mémoire, celui-ci s'attend dans une boîte aux lettres.
+     */
+    OTP_REQUIRED(HttpStatus.UNAUTHORIZED),
     /** Un code secret existe déjà : il se change, il ne se recrée pas. */
     PIN_ALREADY_SET(HttpStatus.CONFLICT),
     /** Aucun code secret n'a encore été choisi pour ce compte. */
     PIN_NOT_SET(HttpStatus.CONFLICT),
     /** Cinq mots de passe faux de suite : le compte refuse la connexion (tâche T7). */
     ACCOUNT_LOCKED(HttpStatus.LOCKED),
+    /**
+     * Compte fermé après qu'une opération a été contestée par son titulaire (tâche T11).
+     * Distinct de {@link #ACCOUNT_LOCKED}, qui dure un quart d'heure : celui-ci ne se lève
+     * que lorsque le bureau a traité l'incident.
+     */
+    ACCOUNT_BLOCKED(HttpStatus.LOCKED),
     /** Trop de tentatives depuis cette adresse ou sur cet identifiant (tâche T7). */
     TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS),
     /** La connexion exige la vérification anti-robot, qui n'a pas été fournie (tâche T7). */

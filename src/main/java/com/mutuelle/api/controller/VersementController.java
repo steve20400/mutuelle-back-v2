@@ -9,6 +9,8 @@ import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.entity.Versement;
 import com.mutuelle.api.service.VersementService;
+import com.mutuelle.api.security.RequiresSecurityLevel;
+import com.mutuelle.api.security.SecurityLevel;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -25,18 +27,21 @@ public class VersementController {
     @Autowired
     private VersementService versementService;
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/inscription")
     public ResponseEntity<?> demanderInscription(@Valid @RequestBody DemandeInscriptionRequest request) {
         Versement versement = versementService.demanderInscription(request.getMembreId(), request.getMontant());
         return ResponseEntity.status(HttpStatus.CREATED).body(versement);
     }
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/solidarite")
     public ResponseEntity<?> demanderSolidarite(@Valid @RequestBody DemandeSolidariteRequest request) {
         Versement versement = versementService.demanderSolidarite(request.getMembreId(), request.getMontant());
         return ResponseEntity.status(HttpStatus.CREATED).body(versement);
     }
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/epargne")
     public ResponseEntity<?> demanderEpargne(@Valid @RequestBody DemandeEpargneRequest request) {
         Versement versement = versementService.demanderEpargne(request.getMembreId(), request.getMontant());
@@ -68,12 +73,14 @@ public class VersementController {
         return ResponseEntity.ok(versementService.obtenirVersementsEnAttente());
     }
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/{id}/accepter")
     public ResponseEntity<?> accepterVersement(@PathVariable String id) {
         Versement versement = versementService.accepterVersement(id);
         return ResponseEntity.ok(versement);
     }
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/{id}/refuser")
     public ResponseEntity<?> refuserVersement(@PathVariable String id) {
         Versement versement = versementService.refuserVersement(id);

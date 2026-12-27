@@ -56,7 +56,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-66 codes.
+68 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
@@ -98,9 +98,11 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `PIN_INVALID` | 400 | Code secret incorrect. Il vous reste {remaining} essai(s) avant le blocage du compte. |
 | `PIN_LOCKED` | 423 | Trop d'essais. Le code secret sera de nouveau accepté dans {minutes} minutes. |
 | `PIN_REQUIRED` | 401 | Saisissez votre code secret pour confirmer cette opération. |
+| `OTP_REQUIRED` | 401 | Cette opération demande une confirmation. Un code vient de vous être envoyé par courriel : saisissez-le pour continuer. |
 | `PIN_ALREADY_SET` | 409 | Un code secret existe déjà pour ce compte. Utilisez « Changer le code secret ». |
 | `PIN_NOT_SET` | 409 | Aucun code secret n'a encore été choisi pour ce compte. |
 | `ACCOUNT_LOCKED` | 423 | Trop de tentatives. Ce compte sera de nouveau accepté dans {minutes} minutes. |
+| `ACCOUNT_BLOCKED` | 423 | Votre compte est bloqué à la suite d'une opération que vous avez signalée. Adressez-vous au trésorier ou au président. |
 | `TOO_MANY_ATTEMPTS` | 429 | Trop de tentatives en peu de temps. Patientez {seconds} secondes avant de réessayer. |
 | `CAPTCHA_REQUIRED` | 400 | Confirmez que vous n'êtes pas un robot pour continuer. |
 | `CAPTCHA_INVALID` | 400 | La vérification n'a pas abouti. Recommencez-la. |

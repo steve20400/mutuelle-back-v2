@@ -29,6 +29,9 @@ public class SortieService {
     private SortieRepository sortieRepository;
 
     @Autowired
+    private OperationReceiptService recus;
+
+    @Autowired
     private MembreRepository membreRepository;
 
     @Autowired
@@ -160,6 +163,9 @@ public class SortieService {
         log.info("[SORTIE - CRÉATION] Nouvelle demande d'aide créée pour le membre {} (type: {}, montant: {}). Statut initial: {}",
                 membre.getCouriel(), typeAide, aideParam.getMontant(), saved.getStatut());
         evenements.demandeRecue(IntitulePoste.SECRETAIRE_GENERAL, membre, "aide", aideParam.getMontant());
+        // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
+        // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
+        recus.emettre(membre, TypeOperation.SORTIE, saved.getId(), aideParam.getMontant(), "aide");
 
         return saved;
     }
@@ -265,6 +271,9 @@ public class SortieService {
         log.info("[SORTIE - CRÉATION PRÊT] Nouvelle demande de prêt créée pour le membre {} (montant: {}). Statut initial: {}",
                 membre.getCouriel(), montant, saved.getStatut());
         evenements.demandeRecue(IntitulePoste.SECRETAIRE_GENERAL, membre, "pret", montant);
+        // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
+        // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
+        recus.emettre(membre, TypeOperation.SORTIE, saved.getId(), montant, "pret");
 
         return saved;
     }
@@ -303,6 +312,9 @@ public class SortieService {
         log.info("[SORTIE - CRÉATION RETRAIT] Nouvelle demande de retrait créée pour le membre {} (montant: {}). Statut initial: {}",
                 membre.getCouriel(), montant, saved.getStatut());
         evenements.demandeRecue(IntitulePoste.SECRETAIRE_GENERAL, membre, "retrait", montant);
+        // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
+        // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
+        recus.emettre(membre, TypeOperation.SORTIE, saved.getId(), montant, "retrait");
 
         return saved;
     }

@@ -11,6 +11,8 @@ import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.error.Messages;
 import com.mutuelle.api.service.MembreService;
 import com.mutuelle.api.service.PasswordChangeService;
+import com.mutuelle.api.security.RequiresSecurityLevel;
+import com.mutuelle.api.security.SecurityLevel;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -47,6 +49,7 @@ public class MembreController {
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PutMapping("/{id}")
     public ResponseEntity<Membre> updateMembre(@PathVariable String id, @Valid @RequestBody Membre membre) {
         Membre updated = membreService.updateMembre(id, membre);
@@ -75,6 +78,22 @@ public class MembreController {
      * secrétaire général le transmet de vive voix. Le membre devra le remplacer à sa
      * connexion — {@code doitChangerMotDePasse} le dit à l'application.</p>
      */
+    /**
+     * Rouvre un compte bloqué après une opération contestée (tâche T11).
+     *
+     * <p>Réservé au trésorier et au président : ce sont eux que la contestation prévient, et
+     * c'est à eux de dire que l'incident est traité. Aucun délai ne lève ce blocage tout seul,
+     * contrairement au verrouillage après mots de passe faux.</p>
+     */
+    @PostMapping("/{id}/debloquer")
+    public ResponseEntity<Map<String, Object>> debloquerCompte(@PathVariable String id) {
+        membreService.debloquerCompte(id);
+        Map<String, Object> corps = new LinkedHashMap<>();
+        corps.put("success", true);
+        corps.put("message", messages.text("success.compteDebloque"));
+        return ResponseEntity.ok(corps);
+    }
+
     @PostMapping("/{id}/reinitialiser-mot-de-passe")
     public ResponseEntity<Map<String, Object>> reinitialiserMotDePasse(@PathVariable String id) {
         String provisoire = passwordChangeService.reinitialiserParLeBureau(id);

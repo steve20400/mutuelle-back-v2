@@ -5,6 +5,7 @@ import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.entity.IntitulePoste;
 import com.mutuelle.api.security.CurrentAccount;
+import com.mutuelle.api.security.TransactionSecurity;
 import com.mutuelle.api.repository.MembreRepository;
 import com.mutuelle.api.repository.ParametresGenerauxRepository;
 import com.mutuelle.api.repository.VersementRepository;
@@ -44,8 +45,18 @@ public class VersementService {
     @Autowired
     private NotificationEvents evenements;
 
+    @Autowired
+    private TransactionSecurity transactionSecurity;
+
+    @Autowired
+    private OperationReceiptService recus;
+
     public Versement demanderInscription(String membreId, BigDecimal montant) {
         currentAccount.requireSelfOrBoard(membreId);
+        // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
+        // en plus le code reçu par courriel (tâche T11) : c'est la somme qui fait le dégât,
+        // pas le nom de l'opération.
+        transactionSecurity.requireSensitiveIfAbove(montant);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
@@ -74,12 +85,19 @@ public class VersementService {
         Versement saved = versementRepository.save(versement);
 
         evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "inscription", montant);
+        // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
+        // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
+        recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "inscription");
 
         return saved;
     }
 
     public Versement demanderSolidarite(String membreId, BigDecimal montant) {
         currentAccount.requireSelfOrBoard(membreId);
+        // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
+        // en plus le code reçu par courriel (tâche T11) : c'est la somme qui fait le dégât,
+        // pas le nom de l'opération.
+        transactionSecurity.requireSensitiveIfAbove(montant);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
@@ -109,12 +127,19 @@ public class VersementService {
         Versement saved = versementRepository.save(versement);
 
         evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "solidarite", montant);
+        // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
+        // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
+        recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "solidarite");
 
         return saved;
     }
 
     public Versement demanderEpargne(String membreId, BigDecimal montant) {
         currentAccount.requireSelfOrBoard(membreId);
+        // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
+        // en plus le code reçu par courriel (tâche T11) : c'est la somme qui fait le dégât,
+        // pas le nom de l'opération.
+        transactionSecurity.requireSensitiveIfAbove(montant);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
@@ -136,6 +161,9 @@ public class VersementService {
         Versement saved = versementRepository.save(versement);
 
         evenements.demandeRecue(IntitulePoste.TRESORIER, membre, "epargne", montant);
+        // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
+        // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
+        recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "epargne");
 
         return saved;
     }

@@ -75,6 +75,25 @@ public final class MailTextes {
     }
 
     /**
+     * Code à saisir pour confirmer une opération sensible — retrait, prêt, aide, validation
+     * d'une sortie (tâche T11).
+     *
+     * <p>Celui-ci arrive <b>avant</b> que l'argent bouge : c'est tout son intérêt. Son texte le
+     * dit, pour que la personne comprenne qu'ignorer le message suffit à bloquer l'opération.</p>
+     */
+    public static boolean codeDOperation(MailService mails, Membre membre, String code) {
+        return mails.envoyer(membre.getCouriel(), membre.getLanguePreferee(),
+                "code-verification", "mail.operation.objet",
+                Map.of("titre", "mail.operation.titre",
+                        "bonjour", "mail.code.bonjour",
+                        "explication", "mail.operation.explication",
+                        "duree", "mail.code.duree",
+                        "pasVous", "mail.operation.pasVous",
+                        "pied", PIED),
+                valeursDuCode(membre, code));
+    }
+
+    /**
      * Avertissement envoyé <b>après</b> un changement de mot de passe réussi (tâche T10).
      *
      * <p>C'est le seul moyen qu'a le titulaire d'apprendre qu'on a pris la main sur son compte :
@@ -91,6 +110,35 @@ public final class MailTextes {
                         "pasVous", "mail.motDePasseChange.pasVous",
                         "pied", PIED),
                 Map.of("prenom", prenomDe(membre), "quand", quand));
+    }
+
+    /**
+     * Reçu d'une opération, avec le lien « Ce n'est pas moi » (tâche T11).
+     *
+     * <p>Les codes exigés avant l'opération ne valent que si la personne est prévenue de ce qui
+     * s'est passé sur son compte : c'est son seul moyen d'apprendre qu'une opération est passée
+     * sans elle. Le reçu part donc après chaque opération, y compris celles qu'elle vient de
+     * demander — la très grande majorité.</p>
+     */
+    public static boolean recuOperation(MailService mails, Membre membre, String libelle,
+                                        java.math.BigDecimal montant, String lien) {
+        Map<String, Object> valeurs = new java.util.HashMap<>();
+        valeurs.put("prenom", prenomDe(membre));
+        valeurs.put("operation", libelle == null ? "" : libelle);
+        valeurs.put("montant", montant == null ? java.math.BigDecimal.ZERO : montant);
+        valeurs.put("heures", OperationReceiptService.VALIDITE.toHours());
+        valeurs.put("lien", lien);
+        return mails.envoyer(membre.getCouriel(), membre.getLanguePreferee(),
+                "recu-operation", "mail.recu.objet",
+                Map.of("titre", "mail.recu.titre",
+                        "bonjour", "mail.code.bonjour",
+                        "explication", "mail.recu.explication",
+                        "detail", "mail.recu.detail",
+                        "siCestVous", "mail.recu.siCestVous",
+                        "bouton", "mail.recu.bouton",
+                        "duree", "mail.recu.duree",
+                        "pied", PIED),
+                valeurs);
     }
 
     private static Map<String, Object> valeursDuCode(Membre membre, String code) {

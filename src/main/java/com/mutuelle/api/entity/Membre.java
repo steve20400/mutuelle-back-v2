@@ -136,6 +136,23 @@ public class Membre implements PinHolder, LockableAccount, PasswordAccount {
     @Builder.Default
     private Boolean doitChangerMotDePasse = false;
 
+    // --- Blocage après contestation d'une opération (tâche T11) --------------
+
+    /**
+     * Compte fermé parce que le titulaire a déclaré ne pas être à l'origine d'une opération
+     * déjà exécutée. Il le reste jusqu'à ce que le bureau ait traité l'incident : à la
+     * différence du verrouillage de la tâche T7, aucun délai ne le lève.
+     */
+    @Column(name = "compte_bloque", nullable = false)
+    @Builder.Default
+    private Boolean compteBloque = false;
+
+    @Column(name = "date_blocage")
+    private LocalDateTime dateBlocage;
+
+    @Column(name = "raison_blocage", length = 200)
+    private String raisonBlocage;
+
     // --- Code secret du compte (tâche T4) -----------------------------------
     // Jamais en clair, jamais renvoyé : seul le serveur le vérifie.
 

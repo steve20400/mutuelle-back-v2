@@ -10,6 +10,8 @@ import com.mutuelle.api.entity.ParametresAide;
 import com.mutuelle.api.entity.Pret;
 import com.mutuelle.api.entity.Sortie;
 import com.mutuelle.api.service.SortieService;
+import com.mutuelle.api.security.RequiresSecurityLevel;
+import com.mutuelle.api.security.SecurityLevel;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -68,42 +70,49 @@ public class SortieController {
         return ResponseEntity.ok(sortieService.obtenirSortiesEnAttenteTr());
     }
 
+    @RequiresSecurityLevel(SecurityLevel.SENSITIVE_OPERATION)
     @PostMapping("/sorties/demande-pret")
     public ResponseEntity<?> demanderPret(@Valid @RequestBody DemandePretRequest request) {
         Sortie sortie = sortieService.demanderPret(request.getMembreId(), request.getMontant());
         return ResponseEntity.ok(sortie);
     }
 
+    @RequiresSecurityLevel(SecurityLevel.SENSITIVE_OPERATION)
     @PostMapping("/sorties/demande-retrait")
     public ResponseEntity<?> demanderRetrait(@Valid @RequestBody DemandeRetraitRequest request) {
         Sortie sortie = sortieService.demanderRetrait(request.getMembreId(), request.getMontant());
         return ResponseEntity.ok(sortie);
     }
 
+    @RequiresSecurityLevel(SecurityLevel.SENSITIVE_OPERATION)
     @PostMapping("/sorties/demande-aide")
     public ResponseEntity<?> demanderAide(@Valid @RequestBody DemandeAideRequest request) {
         Sortie sortie = sortieService.demanderAide(request.getMembreId(), request.getTypeAide());
         return ResponseEntity.ok(sortie);
     }
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/sorties/{id}/accepter-sg")
     public ResponseEntity<?> accepterSg(@PathVariable String id) {
         Sortie sortie = sortieService.accepterSg(id);
         return ResponseEntity.ok(sortie);
     }
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/sorties/{id}/refuser-sg")
     public ResponseEntity<?> refuserSg(@PathVariable String id) {
         Sortie sortie = sortieService.refuserSg(id);
         return ResponseEntity.ok(sortie);
     }
 
+    @RequiresSecurityLevel(SecurityLevel.SENSITIVE_OPERATION)
     @PostMapping("/sorties/{id}/accepter-tr")
     public ResponseEntity<?> accepterTr(@PathVariable String id) {
         Sortie sortie = sortieService.accepterTr(id);
         return ResponseEntity.ok(sortie);
     }
 
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/sorties/{id}/refuser-tr")
     public ResponseEntity<?> refuserTr(@PathVariable String id) {
         Sortie sortie = sortieService.refuserTr(id);

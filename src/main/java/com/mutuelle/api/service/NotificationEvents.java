@@ -7,6 +7,7 @@ import com.mutuelle.api.repository.PosteRepository;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -69,6 +70,31 @@ public class NotificationEvents {
     /** Connexion depuis un téléphone encore jamais vu sur ce compte. */
     public void nouvelAppareil(Membre membre) {
         notifications.notifyMembre(membre, TypeNotification.NOUVEL_APPAREIL, Map.of());
+    }
+
+    /**
+     * Un membre vient de déclarer qu'il n'est pas à l'origine d'une opération (tâche T11).
+     *
+     * <p>Le trésorier et le président sont prévenus dans les deux cas : ce sont eux qui
+     * traitent l'incident. Le président l'est aussi, et non le seul trésorier, parce qu'une
+     * opération contestée met en cause la façon dont l'argent est sorti — y compris, le cas
+     * échéant, par le trésorier lui-même.</p>
+     *
+     * @param bloque vrai quand l'opération était déjà exécutée : le compte est fermé en
+     *               attendant, et le membre en est averti
+     */
+    public void operationContestee(Membre membre, BigDecimal montant, boolean bloque) {
+        Map<String, Object> valeurs = Map.of(
+                "membre", nomDe(membre),
+                "montant", montant == null ? BigDecimal.ZERO : montant);
+        for (IntitulePoste destinataire : List.of(IntitulePoste.TRESORIER, IntitulePoste.PRESIDENT)) {
+            postes.findByIntitule(destinataire).ifPresent(poste ->
+                    notifications.notifyPoste(poste, TypeNotification.OPERATION_CONTESTEE, valeurs));
+        }
+        if (bloque) {
+            notifications.notifyMembre(membre, TypeNotification.COMPTE_BLOQUE,
+                    Map.of("montant", montant == null ? BigDecimal.ZERO : montant));
+        }
     }
 
     private static String nomDe(Membre membre) {

@@ -74,4 +74,11 @@ public final class Routes {
      * ouverte dans une vue par l'application, et non un appel de l'API.
      */
     public static final String CAPTCHA = "/captcha";
+
+    /**
+     * Page « Ce n'est pas moi », ouverte depuis le reçu d'une opération (tâche T11). Hors de
+     * {@code /api} et sans jeton : elle s'ouvre dans un navigateur, depuis un courriel, où son
+     * titulaire n'est pas forcément connecté. C'est le jeton du lien qui autorise.
+     */
+    public static final String NOT_ME = "/pas-moi";
 }

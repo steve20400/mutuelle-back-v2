@@ -33,7 +33,9 @@ public class CodeUsageUnique {
         /** Changer son mot de passe en étant connecté (tâche T10). */
         CHANGEMENT_MOT_DE_PASSE,
         /** Retrouver l'accès à un compte dont le mot de passe est oublié (tâche T10). */
-        MOT_DE_PASSE_OUBLIE
+        MOT_DE_PASSE_OUBLIE,
+        /** Confirmer une opération sensible avant qu'elle ne soit enregistrée (tâche T11). */
+        OPERATION_SENSIBLE
     }
 
     @Id
