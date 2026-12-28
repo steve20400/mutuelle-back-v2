@@ -1,6 +1,8 @@
 package com.mutuelle.api.service;
 
+import com.mutuelle.api.entity.ActionSecurite;
 import com.mutuelle.api.entity.IntitulePoste;
+import com.mutuelle.api.entity.TypeCompte;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.entity.Poste;
 import com.mutuelle.api.error.BusinessException;
@@ -30,6 +32,9 @@ public class PosteService {
 
     @Autowired
     private PasswordChangeService passwordChangeService;
+
+    @Autowired
+    private AuditService journal;
 
     @Autowired
     private PasswordPolicy passwordPolicy;
@@ -62,6 +67,7 @@ public class PosteService {
             return Optional.empty();
         }
         loginAttemptService.recordSuccess(poste);
+        journal.recordSecurity(TypeCompte.POSTE, poste.getId(), ActionSecurite.CONNEXION);
         return Optional.of(poste);
     }
 

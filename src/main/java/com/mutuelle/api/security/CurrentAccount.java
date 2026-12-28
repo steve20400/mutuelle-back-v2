@@ -8,8 +8,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
+import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Le compte qui a envoyé la demande en cours, tel que son jeton le décrit (tâche T0).
@@ -75,6 +77,23 @@ public class CurrentAccount {
     /** Identifiant du membre concerné par le jeton, membre connecté ou titulaire du poste. */
     public Optional<String> memberId() {
         return claim("membreId").or(this::subject);
+    }
+
+    /**
+     * Rôles portés par le jeton, sans le préfixe technique : « MEMBRE », ou l'intitulé du poste.
+     *
+     * <p>Utilisé par le journal des opérations (tâche T13), qui recopie l'intitulé dans la ligne
+     * plutôt que de s'en remettre à l'identifiant : un poste change de titulaire d'un exercice à
+     * l'autre, et la ligne doit rester lisible telle qu'elle a été écrite.</p>
+     */
+    public Set<String> roles() {
+        return authentication()
+                .map(authentication -> authentication.getAuthorities().stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .map(role -> role.startsWith("ROLE_") ? role.substring("ROLE_".length()) : role)
+                        .collect(Collectors.toCollection(LinkedHashSet::new)))
+                .map(roles -> (Set<String>) roles)
+                .orElseGet(Set::of);
     }
 
     /** Sujet du jeton : identifiant du membre, ou du poste pour une connexion du bureau. */

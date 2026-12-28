@@ -1,8 +1,10 @@
 package com.mutuelle.api.service;
 
+import com.mutuelle.api.entity.ActionSecurite;
 import com.mutuelle.api.entity.LockableAccount;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.entity.Poste;
+import com.mutuelle.api.entity.TypeCompte;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.repository.MembreRepository;
@@ -50,12 +52,14 @@ public class LoginAttemptService {
     private final MembreRepository membreRepository;
     private final PosteRepository posteRepository;
     private final NotificationEvents evenements;
+    private final AuditService journal;
 
     public LoginAttemptService(MembreRepository membreRepository, PosteRepository posteRepository,
-                               NotificationEvents evenements) {
+                               NotificationEvents evenements, AuditService journal) {
         this.membreRepository = membreRepository;
         this.posteRepository = posteRepository;
         this.evenements = evenements;
+        this.journal = journal;
     }
 
     /**
@@ -91,12 +95,15 @@ public class LoginAttemptService {
             // Prevenir le titulaire : c'est peut-etre quelqu'un qui cherche son mot de passe.
             // Pour un poste du bureau, c'est le membre qui l'occupe qui porte le telephone.
             evenements.compteVerrouille(titulaire(account), minutesUntil(until));
+            journal.recordSecurity(typeDe(account), account.getId(), ActionSecurite.COMPTE_VERROUILLE);
             return new BusinessException(ErrorCode.ACCOUNT_LOCKED, "minutes", minutesUntil(until));
         }
         account.setFailedLoginAttempts(attempts);
         save(account);
         log.info("[CONNEXION] Mot de passe faux sur {} ({} sur {})",
                 account.getLoginName(), attempts, MAX_ATTEMPTS);
+        // Journal de securite (tache T13) : c'est au titulaire de voir qu'on essaie son compte.
+        journal.recordSecurity(typeDe(account), account.getId(), ActionSecurite.MOT_DE_PASSE_FAUX);
         return null;
     }
 
@@ -112,6 +119,11 @@ public class LoginAttemptService {
 
     private static long minutesUntil(LocalDateTime until) {
         return Math.max(1, Duration.between(LocalDateTime.now(), until).toMinutes() + 1);
+    }
+
+    /** Sous quel type ranger ce compte au journal de securite. */
+    private static TypeCompte typeDe(LockableAccount account) {
+        return account instanceof Poste ? TypeCompte.POSTE : TypeCompte.MEMBRE;
     }
 
     /** La personne a prevenir : le membre lui-meme, ou celui qui occupe le poste. */

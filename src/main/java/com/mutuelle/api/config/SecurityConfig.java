@@ -33,7 +33,8 @@ public class SecurityConfig {
     private static final String SG = "SECRETAIRE_GENERAL";
     private static final String TR = "TRESORIER";
     private static final String PRESIDENT = "PRESIDENT";
-    private static final String[] BOARD = {SG, TR, PRESIDENT, "COMMISSAIRE_AUX_COMPTES"};
+    private static final String COMMISSAIRE = "COMMISSAIRE_AUX_COMPTES";
+    private static final String[] BOARD = {SG, TR, PRESIDENT, COMMISSAIRE};
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProperties properties,
@@ -105,6 +106,14 @@ public class SecurityConfig {
                 // Prêts : pénalités par le secrétaire général, échéances par le secrétaire général ou le président.
                 .requestMatchers(Routes.LOANS + "/*/appliquer-penalite").hasRole(SG)
                 .requestMatchers(Routes.LOANS + "/verifier-echeances").hasAnyRole(SG, PRESIDENT)
+
+                // Journal des opérations (tâche T13) : président et commissaire aux comptes, et
+                // eux seuls. Le secrétaire général en est écarté volontairement — le journal
+                // existe pour contrôler les actes du bureau, et celui qui en fait le plus ne
+                // décide pas de ce qui s'y lit. En lecture seule : aucune autre méthode n'est
+                // ouverte, et la base refuse de toute façon toute modification de ces lignes.
+                .requestMatchers(HttpMethod.GET, Routes.JOURNAL, Routes.JOURNAL + "/**")
+                        .hasAnyRole(PRESIDENT, COMMISSAIRE)
 
                 // Listes globales : bureau uniquement.
                 .requestMatchers(HttpMethod.GET, Routes.PAYMENTS, Routes.DISBURSEMENTS, Routes.LOANS).hasAnyRole(BOARD)

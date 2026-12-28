@@ -1,5 +1,7 @@
 package com.mutuelle.api.service;
 
+import com.mutuelle.api.entity.ActionJournal;
+import com.mutuelle.api.entity.ActionSecurite;
 import com.mutuelle.api.entity.CodeUsageUnique;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.entity.PasswordAccount;
@@ -77,12 +79,13 @@ public class PasswordChangeService {
     private final LoginAttemptService loginAttempts;
     private final CurrentAccount currentAccount;
     private final AccountLookup comptes;
+    private final AuditService journal;
 
     public PasswordChangeService(MembreRepository membres, PosteRepository postes,
                                  OneTimeCodeService codes, PasswordService passwords,
                                  PasswordPolicy policy, MailService mails,
                                  LoginAttemptService loginAttempts, CurrentAccount currentAccount,
-                                 AccountLookup comptes) {
+                                 AccountLookup comptes, AuditService journal) {
         this.membres = membres;
         this.postes = postes;
         this.codes = codes;
@@ -92,6 +95,7 @@ public class PasswordChangeService {
         this.loginAttempts = loginAttempts;
         this.currentAccount = currentAccount;
         this.comptes = comptes;
+        this.journal = journal;
     }
 
     // =========================================================================
@@ -137,6 +141,9 @@ public class PasswordChangeService {
                 CodeUsageUnique.Usage.CHANGEMENT_MOT_DE_PASSE, code);
         appliquer(compte, nouveauMotDePasse, false);
         log.info("[MOT DE PASSE] Change par son titulaire : compte {}", compte.getId());
+        // Journal de SECURITE, et non le journal general : un changement fait par le titulaire
+        // lui-meme ne regarde que lui (tache T13). Le mot de passe n'y figure evidemment pas.
+        journal.recordSecurity(compte.getTypeCompte(), compte.getId(), ActionSecurite.MOT_DE_PASSE_CHANGE);
     }
 
     // =========================================================================
@@ -195,6 +202,8 @@ public class PasswordChangeService {
                 CodeUsageUnique.Usage.MOT_DE_PASSE_OUBLIE, code);
         appliquer(compte, nouveauMotDePasse, false);
         log.info("[MOT DE PASSE] Reinitialise apres oubli : compte {}", compte.getId());
+        journal.recordSecurity(compte.getTypeCompte(), compte.getId(),
+                ActionSecurite.MOT_DE_PASSE_REINITIALISE);
     }
 
     // =========================================================================
@@ -218,6 +227,10 @@ public class PasswordChangeService {
         appliquer(membre, provisoire, true);
         log.info("[MOT DE PASSE] Reinitialisation par le bureau : compte {} par {}",
                 membre.getId(), currentAccount.subject().orElse("inconnu"));
+        // Celle-ci va au journal GENERAL : ce n'est plus la vie privee d'un titulaire, c'est
+        // l'action d'un membre du bureau sur le compte d'un autre (tache T13).
+        journal.record(ActionJournal.MOT_DE_PASSE_REINITIALISE_PAR_LE_BUREAU, "membre",
+                membre.getId(), membre.getId());
         return provisoire;
     }
 

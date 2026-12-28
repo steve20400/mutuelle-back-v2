@@ -1,5 +1,6 @@
 package com.mutuelle.api.service;
 
+import com.mutuelle.api.entity.ActionJournal;
 import com.mutuelle.api.entity.Exercice;
 import com.mutuelle.api.entity.TypeOperation;
 import com.mutuelle.api.event.DataChangeNotifier;
@@ -46,6 +47,9 @@ public class RemboursementService {
 
     @Autowired
     private DataChangeNotifier notifier;
+
+    @Autowired
+    private AuditService journal;
 
     @Autowired
     private TransactionSecurity transactionSecurity;
@@ -142,6 +146,9 @@ public class RemboursementService {
         // Evenement precis pour les ecrans ouverts (tache T12).
         notifier.publish(DataChangeType.REPAYMENT_REQUESTED,
                 pret.getMembre() == null ? null : pret.getMembre().getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.REMBOURSEMENT_DEMANDE, "remboursement", saved.getId(),
+                pret.getMembre() == null ? null : pret.getMembre().getId(), montant);
 
         return saved;
     }
@@ -199,6 +206,10 @@ public class RemboursementService {
         notifier.publish(DataChangeType.REPAYMENT_VALIDATED,
                 remboursement.getPret() == null || remboursement.getPret().getMembre() == null
                         ? null : remboursement.getPret().getMembre().getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.REMBOURSEMENT_VALIDE, "remboursement", saved.getId(),
+                remboursement.getPret() == null || remboursement.getPret().getMembre() == null
+                        ? null : remboursement.getPret().getMembre().getId(), remboursement.getMontant());
         return saved;
     }
 
@@ -223,6 +234,10 @@ public class RemboursementService {
         notifier.publish(DataChangeType.REPAYMENT_REFUSED,
                 remboursement.getPret() == null || remboursement.getPret().getMembre() == null
                         ? null : remboursement.getPret().getMembre().getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.REMBOURSEMENT_REFUSE, "remboursement", saved.getId(),
+                remboursement.getPret() == null || remboursement.getPret().getMembre() == null
+                        ? null : remboursement.getPret().getMembre().getId(), remboursement.getMontant());
         return saved;
     }
 
@@ -313,5 +328,9 @@ public class RemboursementService {
 
         log.info("[PENALITE - APPLICATION] Pénalité de retard appliquée pour l'emprunt {} du membre {}. Montant déduit de l'épargne: {} (Pénalité fixe: {}, Intérêts de retard: {}). Épargne restante: {}.",
                 pretId, membre.getCouriel(), montantADeduire, penaliteFixe, interetCalcule, membre.getEpargne());
+        // Journal des operations (tache T13) : une penalite prend de l'argent sur l'epargne d'un
+        // membre, c'est exactement le genre d'acte que le commissaire aux comptes doit pouvoir
+        // retrouver.
+        journal.record(ActionJournal.PENALITE_APPLIQUEE, "pret", pretId, membre.getId(), montantADeduire);
     }
 }

@@ -2,6 +2,9 @@ package com.mutuelle.api.service;
 
 import com.mutuelle.api.dto.CreateMembreRequest;
 import com.mutuelle.api.dto.ReplenishmentShares;
+import com.mutuelle.api.entity.ActionJournal;
+import com.mutuelle.api.entity.ActionSecurite;
+import com.mutuelle.api.entity.TypeCompte;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
@@ -54,6 +57,9 @@ public class MembreService {
     @Autowired
     private TransactionSecurity transactionSecurity;
 
+    @Autowired
+    private AuditService journal;
+
     public List<Membre> getAllMembres() {
         return membreRepository.findAll();
     }
@@ -91,6 +97,9 @@ public class MembreService {
             return Optional.empty();
         }
         loginAttemptService.recordSuccess(membre);
+        // Journal de securite, visible du seul titulaire (tache T13) : ses connexions ne
+        // regardent pas le bureau.
+        journal.recordSecurity(TypeCompte.MEMBRE, membre.getId(), ActionSecurite.CONNEXION);
         return Optional.of(membre);
     }
 
@@ -195,6 +204,8 @@ public class MembreService {
         // accède à l'hébergement, alors qu'il ouvre un compte tant qu'il n'a pas été changé.
         log.info("[SG - Enregistrement Membre] Compte cree pour {} avec le mot de passe provisoire commun",
                 request.getCouriel());
+        // Journal des operations (tache T13).
+        journal.record(ActionJournal.MEMBRE_CREE, "membre", saved.getId(), saved.getId());
 
         return saved;
     }
@@ -236,7 +247,10 @@ public class MembreService {
         passwordChangeService.preparerNouveauMotDePasse(existing, nouveauMotDePasse);
         // Propre à cette route : c'est elle qui sert d'activation du compte.
         existing.setCompteVerifie(true);
-        return membreRepository.save(existing);
+        Membre enregistre = membreRepository.save(existing);
+        // Journal des operations (tache T13).
+        journal.record(ActionJournal.MEMBRE_MODIFIE, "membre", id, id);
+        return enregistre;
     }
 
     /** Vrai si la valeur envoyée est différente de celle enregistrée, espaces et casse mis à part. */
@@ -259,6 +273,8 @@ public class MembreService {
         membre.setDateBlocage(null);
         membre.setRaisonBlocage(null);
         log.info("[COMPTE] Compte {} debloque par {}", id, currentAccount.subject().orElse("inconnu"));
+        // Journal des operations (tache T13).
+        journal.record(ActionJournal.COMPTE_DEBLOQUE, "membre", id, id);
         return membreRepository.save(membre);
     }
 }
