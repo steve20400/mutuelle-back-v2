@@ -3,6 +3,8 @@ package com.mutuelle.api.service;
 import com.mutuelle.api.dto.EligibilityResponse;
 import com.mutuelle.api.dto.SoldeTotalResponse;
 import com.mutuelle.api.entity.*;
+import com.mutuelle.api.event.DataChangeNotifier;
+import com.mutuelle.api.event.DataChangeType;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.error.Messages;
@@ -30,6 +32,9 @@ public class SortieService {
 
     @Autowired
     private OperationReceiptService recus;
+
+    @Autowired
+    private DataChangeNotifier notifier;
 
     @Autowired
     private MembreRepository membreRepository;
@@ -166,6 +171,7 @@ public class SortieService {
         // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.SORTIE, saved.getId(), aideParam.getMontant(), "aide");
+        notifier.publish(DataChangeType.DISBURSEMENT_REQUESTED, membre.getId(), saved.getId());
 
         return saved;
     }
@@ -274,6 +280,7 @@ public class SortieService {
         // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.SORTIE, saved.getId(), montant, "pret");
+        notifier.publish(DataChangeType.DISBURSEMENT_REQUESTED, membre.getId(), saved.getId());
 
         return saved;
     }
@@ -315,6 +322,7 @@ public class SortieService {
         // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.SORTIE, saved.getId(), montant, "retrait");
+        notifier.publish(DataChangeType.DISBURSEMENT_REQUESTED, membre.getId(), saved.getId());
 
         return saved;
     }
@@ -333,6 +341,10 @@ public class SortieService {
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - VALIDATION SG] La demande d'aide {} a été acceptée par le SG. Statut actuel: {}",
                 sortieId, saved.getStatut());
+        // Evenement precis pour les ecrans ouverts (tache T12) : le membre concerne est
+        // celui de la sortie, et non celui qui valide.
+        notifier.publish(DataChangeType.DISBURSEMENT_VALIDATED,
+                sortie.getMembre() == null ? null : sortie.getMembre().getId(), saved.getId());
         return saved;
     }
 
@@ -350,6 +362,10 @@ public class SortieService {
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - REFUS SG] La demande d'aide {} a été refusée par le SG. Statut actuel: {}",
                 sortieId, saved.getStatut());
+        // Evenement precis pour les ecrans ouverts (tache T12) : le membre concerne est
+        // celui de la sortie, et non celui qui valide.
+        notifier.publish(DataChangeType.DISBURSEMENT_REFUSED,
+                sortie.getMembre() == null ? null : sortie.getMembre().getId(), saved.getId());
         return saved;
     }
 
@@ -373,6 +389,10 @@ public class SortieService {
             finaliserEmprunt(saved);
         }
 
+        // Evenement precis pour les ecrans ouverts (tache T12) : le membre concerne est
+        // celui de la sortie, et non celui qui valide.
+        notifier.publish(DataChangeType.DISBURSEMENT_VALIDATED,
+                sortie.getMembre() == null ? null : sortie.getMembre().getId(), saved.getId());
         return saved;
     }
 
@@ -390,6 +410,10 @@ public class SortieService {
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - REFUS TRÉSO] La sortie {} a été refusée par le Trésorier. Statut actuel: {}",
                 sortieId, saved.getStatut());
+        // Evenement precis pour les ecrans ouverts (tache T12) : le membre concerne est
+        // celui de la sortie, et non celui qui valide.
+        notifier.publish(DataChangeType.DISBURSEMENT_REFUSED,
+                sortie.getMembre() == null ? null : sortie.getMembre().getId(), saved.getId());
         return saved;
     }
 

@@ -601,6 +601,64 @@ jobs:
             failures=$((failures + 1))
           fi
 
+          # --- Tache T12 : flux temps reel cible ---
+          FLUX="$API/api/events/stream"
+          check "flux sans jeton refuse" 401 "$(http_status $FLUX)"
+          # Le flux reste ouvert : curl s'arrete sur sa limite de temps, mais le code HTTP
+          # de la reponse est bien celui de l'ouverture.
+          check "flux avec jeton accepte" 200 "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$FLUX?access_token=$tresor")"
+          # Un battement part des l'abonnement : sans lui, le serveur n'ecrirait rien avant le
+          # premier evenement, les en-tetes de la reponse ne partiraient pas, et le client
+          # resterait devant une connexion muette jusqu'a trente secondes.
+          check "battement des l'abonnement" 1 \
+            "$(curl -s -N --max-time 5 "$FLUX?access_token=$tresor" 2>/dev/null | grep -c '^event:ping$' || true)"
+          # Le jeton voyage en parametre d'adresse pour ce seul flux : l'interface EventSource
+          # des navigateurs ne sait pas envoyer d'en-tete.
+          autre=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"ernest.mballa@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre)
+          autre_token=$(echo "$autre" | jq -r '.token // empty')
+          : > flux_bureau.txt; : > flux_autre.txt; : > flux_membre.txt
+          flux_pids=""
+          curl -s -N --max-time 14 "$FLUX?access_token=$tresor" > flux_bureau.txt 2>/dev/null &
+          flux_pids="$flux_pids $!"
+          curl -s -N --max-time 14 "$FLUX?access_token=$autre_token" > flux_autre.txt 2>/dev/null &
+          flux_pids="$flux_pids $!"
+          curl -s -N --max-time 14 "$FLUX?access_token=$member_token" > flux_membre.txt 2>/dev/null &
+          flux_pids="$flux_pids $!"
+          sleep 3
+          # Ce compte a recu un code secret plus haut dans l'etape, et il a meme ete bloque par
+          # cinq essais rates : sans preuve de code, la demande serait refusee avant d'atteindre
+          # le service, et aucun evenement ne partirait. On remet donc un code connu, par le mot
+          # de passe, puis on en obtient la preuve.
+          curl -s -o /dev/null -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d '{"password":"MonMot2Passe!","newPin":"1234"}' $API/api/auth/pin/reset
+          pin_flux=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d '{"pin":"1234"}' $API/api/auth/pin/verify | jq -r '.pinToken // empty')
+          # Le membre envoie une demande : elle doit apparaitre chez le tresorier sans geste.
+          check "demande d'epargne acceptee" 201 \
+            "$(http_status -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_flux" \
+               -H 'Content-Type: application/json' -d "{\"membreId\":\"$member_id\",\"montant\":1500}" \
+               $API/api/versements/epargne)"
+          sleep 4
+          # On n'attend QUE ces trois curl : un « wait » sans argument attendrait aussi le
+          # serveur lance en arriere-plan, et l'etape resterait bloquee jusqu'a sa limite.
+          for pid in $flux_pids; do wait "$pid" || true; done
+          check "le bureau recoit l'evenement" 1 \
+            "$(grep -c 'PAYMENT_REQUESTED' flux_bureau.txt || true)"
+          check "le membre concerne le recoit aussi" 1 \
+            "$(grep -c 'PAYMENT_REQUESTED' flux_membre.txt || true)"
+          # Le coeur de la tache : un membre ne recoit jamais l'evenement d'un autre membre.
+          check "un AUTRE membre ne le recoit pas" 0 \
+            "$(grep -c 'PAYMENT_REQUESTED' flux_autre.txt || true)"
+          check "l'evenement porte le membre concerne" 1 \
+            "$(grep -c "\"memberId\":\"$member_id\"" flux_bureau.txt || true)"
+          # Aucune donnee personnelle, aucun montant : le telephone recharge ensuite par les
+          # routes normales, avec ses propres droits.
+          check "l'evenement ne porte aucun montant" 0 \
+            "$(grep -ciE 'montant|amount|1500' flux_bureau.txt || true)"
+          check "l'evenement ne porte aucun courriel" 0 \
+            "$(grep -c '@' flux_bureau.txt || true)"
+
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }
 
