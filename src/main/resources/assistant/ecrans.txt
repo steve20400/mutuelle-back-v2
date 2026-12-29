@@ -1,0 +1,28 @@
+# Les écrans que l'assistant peut désigner (tâche T14).
+#
+# Ce sont les clés de src/navigation/routes.ts du dépôt mobile, écrites en pointillé.
+# La liste est FERMÉE : elle est fournie au modèle comme seul choix possible, et la
+# réponse est revérifiée contre elle. Un assistant qui pointe vers un écran inexistant
+# est pire qu'un assistant qui ne pointe nulle part.
+#
+# Ajouter un écran : l'inscrire ici ET dans routes.ts, puis le décrire dans
+# knowledge_fr.md et knowledge_en.md.
+#
+# Les lignes vides et celles qui commencent par # sont ignorées.
+
+account
+auth.signIn
+auth.pin
+member.activation
+member.registration
+member.home
+member.payments
+member.requests
+member.loans
+board.dashboard
+board.members
+board.payments
+board.disbursements
+board.loans
+board.management
+board.newMember

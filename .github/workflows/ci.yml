@@ -55,6 +55,9 @@ jobs:
           python3 -m pip install --quiet pyyaml
           python3 scripts/check-ci-shell.py
 
+      - name: Assistant et fichier de connaissances (tache T14)
+        run: python3 scripts/check-assistant.py
+
       - name: Textes des erreurs (tache T1)
         run: |
           # Verifie d'un coup : chaque code a son texte, aucun texte n'est orphelin,
@@ -745,6 +748,47 @@ jobs:
           # le titulaire.
           check "les connexions ne sont pas au journal general" 0 \
             "$(sql13 "SELECT count(*) FROM journal_operations WHERE action::text LIKE '%CONNEXION%'" | tr -d ' ')"
+
+          # --- Tache T14 : assistant ---
+          ASSISTANT=$API/api/assistant
+          check "assistant : rien sans jeton" 401 "$(http_status -X POST -H 'Content-Type: application/json' \
+            -d '{"messages":[{"auteur":"membre","texte":"ou est le bouton ?"}]}' $ASSISTANT/messages)"
+          # Sans cle de fournisseur — le cas de la verification automatique — l'assistant sert son
+          # message de repli, et tout le reste de l'application continue de marcher.
+          repli=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d '{"messages":[{"auteur":"membre","texte":"Ou est le bouton pour demander une aide ?"}],"langue":"fr"}' \
+            $ASSISTANT/messages)
+          check "assistant : repond malgre l'absence de cle" true "$(echo "$repli" | jq -r '(.texte | length) > 0')"
+          check "assistant : aucun ecran propose au repli" true "$(echo "$repli" | jq -r '.ecran == null')"
+          attendu_repli=$(grep '^assistant.repli=' src/main/resources/i18n/messages.properties | cut -d= -f2-)
+          check "assistant : le repli vient du fichier de textes" "$attendu_repli" "$(echo "$repli" | jq -r '.texte')"
+          # Les trois questions suggerees et la liste fermee des ecrans amorcent l'ecran mobile.
+          accueil=$(curl -s -H "Authorization: Bearer $member_token" $ASSISTANT/accueil)
+          check "assistant : trois questions suggerees" 3 "$(echo "$accueil" | jq -r '.suggestions | length')"
+          check "assistant : la liste des ecrans est publiee" true "$(echo "$accueil" | jq -r '.ecrans | length > 10')"
+          check "assistant : les ecrans sont ceux du fichier" true \
+            "$(echo "$accueil" | jq -r '.ecrans | index("member.requests") != null')"
+          # Une question trop longue n'est plus une question.
+          longue=$(printf 'a%.0s' $(seq 1 600))
+          check "assistant : question trop longue refusee" VALIDATION_FAILED \
+            "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d "{\"messages\":[{\"auteur\":\"membre\",\"texte\":\"$longue\"}]}" $ASSISTANT/messages | jq -r '.code // empty')"
+          check "assistant : discussion vide refusee" VALIDATION_FAILED \
+            "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d '{"messages":[]}' $ASSISTANT/messages | jq -r '.code // empty')"
+          # Vingt messages par heure et par compte : l'offre gratuite du fournisseur est limitee,
+          # et une boucle dans l'application l'epuiserait pour toute la mutuelle.
+          for i in $(seq 1 19); do
+            curl -s -o /dev/null -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+              -d '{"messages":[{"auteur":"membre","texte":"question de verification"}]}' $ASSISTANT/messages
+          done
+          check "assistant : quota horaire atteint" TOO_MANY_ATTEMPTS \
+            "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d '{"messages":[{"auteur":"membre","texte":"une de trop"}]}' $ASSISTANT/messages | jq -r '.code // empty')"
+          # Le quota est par compte : celui d'un autre membre n'est pas entame.
+          check "assistant : le quota est par compte" true \
+            "$(curl -s -X POST -H "Authorization: Bearer $autre_token" -H 'Content-Type: application/json' \
+               -d '{"messages":[{"auteur":"membre","texte":"et moi ?"}]}' $ASSISTANT/messages | jq -r '(.texte | length) > 0')"
 
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }

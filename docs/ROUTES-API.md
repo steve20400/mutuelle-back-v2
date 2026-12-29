@@ -4,13 +4,20 @@ Fichier généré par `scripts/list-routes.py` à partir du code : ne pas modifi
 Adresses de base : `src/main/java/com/mutuelle/api/config/Routes.java`.
 Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 
-**90 routes.**
+**92 routes.**
 
 ## Activite
 
 | Méthode | Route |
 |---|---|
 | GET | `/api/auth/activite` |
+
+## Assistant
+
+| Méthode | Route |
+|---|---|
+| GET | `/api/assistant/accueil` |
+| POST | `/api/assistant/messages` |
 
 ## Auth
 
