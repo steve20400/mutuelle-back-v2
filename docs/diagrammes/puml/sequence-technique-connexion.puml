@@ -1,0 +1,46 @@
+@startuml sequence-technique-connexion
+' SEQUENCE TECHNIQUE — Se connecter, avec controle anti-robot et code secret (tache T15).
+'
+' Lignes de vie : acteur, ecran, serveur d'application, systeme externe vu comme un tout.
+' Les traitements internes du serveur sont des messages du serveur vers lui-meme.
+' Pas de base de donnees : elle fait partie du serveur d'application a ce niveau de vue.
+title Sequence technique — Se connecter (controle anti-robot et code secret)
+
+skinparam backgroundColor transparent
+skinparam shadowing false
+skinparam sequenceArrowColor #0D1F3C
+skinparam sequenceLifeLineBorderColor #0D1F3C
+skinparam sequenceLifeLineBackgroundColor #E8EEF7
+skinparam sequenceParticipantBorderColor #0D1F3C
+skinparam sequenceParticipantBackgroundColor #E8EEF7
+skinparam sequenceParticipantFontColor #0D1F3C
+skinparam sequenceActorBorderColor #0D1F3C
+skinparam sequenceActorBackgroundColor #E8EEF7
+
+actor "Membre" as Membre
+participant "Ecran de connexion" as Ecran
+participant "Serveur d'application" as Serveur
+participant "Service anti-robot" as AntiRobot
+
+Membre -> Ecran : saisir ses identifiants
+Ecran -> AntiRobot : afficher le controle
+AntiRobot --> Ecran : jeton anti-robot
+Ecran -> Serveur : se connecter
+Serveur -> Serveur : limiter les tentatives par adresse
+Serveur -> AntiRobot : verifier le jeton anti-robot
+AntiRobot --> Serveur : verdict
+Serveur -> Serveur : verifier le mot de passe
+Serveur -> Serveur : compter les echecs du compte
+Serveur -> Serveur : delivrer les jetons
+Serveur --> Ecran : jetons de session
+Ecran --> Membre : espace affiche
+
+== Operation protegee par le code secret ==
+
+Membre -> Ecran : saisir le code secret
+Ecran -> Serveur : verifier le code secret
+Serveur -> Serveur : comparer l'empreinte du code
+Serveur -> Serveur : delivrer la preuve de code
+Serveur --> Ecran : preuve de code
+Ecran --> Membre : operation autorisee
+@enduml

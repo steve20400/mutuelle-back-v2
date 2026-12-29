@@ -4,12 +4,10 @@
 ' general d'abord, le tresorier ensuite.
 skinparam backgroundColor transparent
 skinparam shadowing false
-skinparam state {
-  BackgroundColor #E8EEF7
-  BorderColor #0D1F3C
-  FontColor #0D1F3C
-  ArrowColor #0D1F3C
-}
+skinparam stateBackgroundColor #E8EEF7
+skinparam stateBorderColor #0D1F3C
+skinparam stateFontColor #0D1F3C
+skinparam stateArrowColor #0D1F3C
 
 [*] --> en_attente_secretaire_general : le membre demande\nun retrait, un emprunt ou une aide
 

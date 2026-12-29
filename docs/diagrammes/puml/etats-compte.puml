@@ -5,12 +5,10 @@
 ' login_locked_until, compte_bloque. Rien d'invente.
 skinparam backgroundColor transparent
 skinparam shadowing false
-skinparam state {
-  BackgroundColor #E8EEF7
-  BorderColor #0D1F3C
-  FontColor #0D1F3C
-  ArrowColor #0D1F3C
-}
+skinparam stateBackgroundColor #E8EEF7
+skinparam stateBorderColor #0D1F3C
+skinparam stateFontColor #0D1F3C
+skinparam stateArrowColor #0D1F3C
 
 [*] --> cree : le secretaire general\nenregistre le membre
 

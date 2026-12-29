@@ -1,0 +1,55 @@
+@startuml classes-techniques-connexion
+' CLASSES TECHNIQUES — Se connecter (tache T15).
+'
+' Transformation STRICTE de sequence-technique-connexion.puml, selon la methode de l'ecole :
+'   - chaque ligne de vie devient une classe ; l'utilisateur reste un acteur ;
+'   - chaque message RECU (y compris vers soi-meme) devient une operation de la classe qui le recoit ;
+'   - chaque message entre deux lignes de vie devient une fleche emetteur -> recepteur portant le
+'     nom du message ;
+'   - les retours (pointilles) ne deviennent PAS des operations.
+' Rien n'est ajoute : ni classe, ni interface, ni entite, ni enumeration.
+title Classes techniques — Se connecter (controle anti-robot et code secret)
+
+' « allowmixing » autorise un acteur a cote des classes : la methode de l'ecole
+' demande que l'utilisateur reste un acteur, et non une classe de plus.
+allowmixing
+
+skinparam backgroundColor transparent
+skinparam shadowing false
+skinparam classBackgroundColor #E8EEF7
+skinparam classBorderColor #0D1F3C
+skinparam classFontColor #0D1F3C
+skinparam classArrowColor #0D1F3C
+skinparam actorBorderColor #0D1F3C
+skinparam actorBackgroundColor #E8EEF7
+
+actor "Membre" as Membre
+
+class "Ecran de connexion" as Ecran {
+  + saisir ses identifiants()
+  + saisir le code secret()
+}
+
+class "Serveur d'application" as Serveur {
+  + se connecter()
+  + limiter les tentatives par adresse()
+  + verifier le mot de passe()
+  + compter les echecs du compte()
+  + delivrer les jetons()
+  + verifier le code secret()
+  + comparer l'empreinte du code()
+  + delivrer la preuve de code()
+}
+
+class "Service anti-robot" as AntiRobot {
+  + afficher le controle()
+  + verifier le jeton anti-robot()
+}
+
+Membre --> Ecran : saisir ses identifiants
+Membre --> Ecran : saisir le code secret
+Ecran --> AntiRobot : afficher le controle
+Ecran --> Serveur : se connecter
+Ecran --> Serveur : verifier le code secret
+Serveur --> AntiRobot : verifier le jeton anti-robot
+@enduml

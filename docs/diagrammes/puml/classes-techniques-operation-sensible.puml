@@ -1,0 +1,49 @@
+@startuml classes-techniques-operation-sensible
+' CLASSES TECHNIQUES — Demander un retrait (tache T15).
+' Transformation STRICTE de sequence-technique-operation-sensible.puml (meme methode).
+title Classes techniques — Demander un retrait (operation sensible)
+
+' « allowmixing » autorise un acteur a cote des classes : la methode de l'ecole
+' demande que l'utilisateur reste un acteur, et non une classe de plus.
+allowmixing
+
+skinparam backgroundColor transparent
+skinparam shadowing false
+skinparam classBackgroundColor #E8EEF7
+skinparam classBorderColor #0D1F3C
+skinparam classFontColor #0D1F3C
+skinparam classArrowColor #0D1F3C
+skinparam actorBorderColor #0D1F3C
+skinparam actorBackgroundColor #E8EEF7
+
+actor "Membre" as Membre
+
+class "Ecran de demande" as Ecran {
+  + demander un retrait()
+  + saisir le code recu()
+}
+
+class "Serveur d'application" as Serveur {
+  + demander un retrait()
+  + verifier la preuve de code secret()
+  + exiger un code de confirmation()
+  + demander un code de confirmation()
+  + engendrer le code()
+  + verifier le code de confirmation()
+  + verifier les regles de la mutuelle()
+  + enregistrer la demande()
+  + consommer le code de confirmation()
+}
+
+class "Service de courriel" as Courriel {
+  + envoyer le code()
+  + envoyer le recu()
+}
+
+Membre --> Ecran : demander un retrait
+Membre --> Ecran : saisir le code recu
+Ecran --> Serveur : demander un retrait
+Ecran --> Serveur : demander un code de confirmation
+Serveur --> Courriel : envoyer le code
+Serveur --> Courriel : envoyer le recu
+@enduml
