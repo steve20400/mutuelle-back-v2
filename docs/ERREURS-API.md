@@ -56,7 +56,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-68 codes.
+71 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
@@ -121,6 +121,9 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `CODE_TOO_MANY_ATTEMPTS` | 409 | Trop d'essais sur ce code. Demandez-en un nouveau. |
 | `TOO_MANY_CODE_REQUESTS` | 429 | Trop de codes demandés. Utilisez le dernier code reçu, ou patientez {minutes} minutes. |
 | `EMAIL_NOT_VERIFIED` | 409 | Votre adresse courriel n'est pas encore confirmée : aucun code ne peut y être envoyé. Adressez-vous au secrétaire général. |
+| `TOO_MANY_INVITATIONS` | 400 | Trop d'adresses à la fois : {max} au maximum. Envoyez-les en plusieurs fois. |
+| `INVITATION_NOT_USABLE` | 409 | Ce lien d'inscription n'est plus utilisable : il a déjà servi, ou il a plus de sept jours. Demandez-en un nouveau au secrétaire général. |
+| `INVITATION_NOT_FOUND` | 404 | Cette invitation n'existe pas. |
 | `POSITION_VACANT` | 404 | Aucun membre n'occupe ce poste. |
 | `ROUTE_NOT_FOUND` | 404 | Cette page n'existe pas. |
 | `VALIDATION_FAILED` | 400 | Certains champs sont incorrects. Corrigez-les puis recommencez. |

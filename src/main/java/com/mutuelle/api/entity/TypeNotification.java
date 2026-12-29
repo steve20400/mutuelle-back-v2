@@ -32,7 +32,9 @@ public enum TypeNotification {
     /** Un membre déclare ne pas être à l'origine d'une opération : alerte au bureau (T11). */
     OPERATION_CONTESTEE("/(board)/(tabs)/payments"),
     /** Compte fermé après une opération contestée, en attendant que le bureau traite (T11). */
-    COMPTE_BLOQUE("/account");
+    COMPTE_BLOQUE("/account"),
+    /** Une personne invitée a rempli sa fiche : le secrétaire général doit valider (T18). */
+    INSCRIPTION_A_VALIDER("/(board)/(tabs)/members");
 
     private final String route;
 

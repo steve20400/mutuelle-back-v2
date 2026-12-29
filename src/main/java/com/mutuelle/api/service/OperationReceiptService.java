@@ -24,16 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Base64;
 import java.util.Locale;
 import java.util.Map;
-import java.util.HexFormat;
 import java.util.Optional;
 
 /**
@@ -64,8 +58,6 @@ public class OperationReceiptService {
 
     /** Chemin de la page, hors de /api : c'est une page web ouverte depuis un courriel. */
     public static final String CHEMIN = Routes.NOT_ME;
-
-    private static final SecureRandom ALEA = new SecureRandom();
 
     /** Ce que la page doit afficher. */
     public enum Resultat {
@@ -123,14 +115,14 @@ public class OperationReceiptService {
         if (membre == null || operationId == null) {
             return;
         }
-        String jeton = nouveauJeton();
+        String jeton = JetonDeLien.nouveau();
         recus.save(RecuOperation.builder()
                 .typeOperation(type)
                 .operationId(operationId)
                 .membre(membre)
                 .montant(montant == null ? BigDecimal.ZERO : montant)
                 .libelle(operation)
-                .empreinte(empreinte(jeton))
+                .empreinte(JetonDeLien.empreinte(jeton))
                 .dateFin(LocalDateTime.now().plus(VALIDITE))
                 .build());
 
@@ -159,7 +151,7 @@ public class OperationReceiptService {
     /** Lit le reçu que ce lien désigne, sans rien changer : c'est l'affichage de la page. */
     @Transactional(readOnly = true)
     public Optional<RecuOperation> consulter(String jeton) {
-        return recus.findByEmpreinte(empreinte(jeton))
+        return recus.findByEmpreinte(JetonDeLien.empreinte(jeton))
                 .filter(recu -> recu.getDateUtilisation() == null)
                 .filter(recu -> recu.getDateFin().isAfter(LocalDateTime.now()));
     }
@@ -276,26 +268,4 @@ public class OperationReceiptService {
         return base.replaceAll("/+$", "") + CHEMIN + "/" + jeton;
     }
 
-    /** 256 bits tirés au sort, en base 64 sans caractère à échapper dans une adresse. */
-    private static String nouveauJeton() {
-        byte[] octets = new byte[32];
-        ALEA.nextBytes(octets);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(octets);
-    }
-
-    /**
-     * SHA-256 du jeton. Pas BCrypt, contrairement aux codes à six chiffres : BCrypt est lent
-     * exprès, pour protéger un secret devinable — un million de possibilités pour six chiffres.
-     * Un jeton de 256 bits tirés au sort n'est pas devinable ; le hachage n'a plus qu'à être
-     * déterministe, pour que la ligne se retrouve par son empreinte.
-     */
-    private static String empreinte(String jeton) {
-        try {
-            MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(sha256.digest(jeton.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            // SHA-256 est exigé de toute machine virtuelle Java : cette branche n'arrive pas.
-            throw new IllegalStateException("SHA-256 indisponible", e);
-        }
-    }
 }

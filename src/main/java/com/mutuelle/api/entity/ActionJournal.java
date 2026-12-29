@@ -53,6 +53,14 @@ public enum ActionJournal {
     REMBOURSEMENT_REFUSE,
 
     // --- Administration de la mutuelle ---------------------------------------
+    /** Le secrétaire général a envoyé une invitation à s'inscrire (tâche T18). */
+    MEMBRE_INVITE,
+    /** La personne invitée a rempli sa fiche ; elle n'a pas encore de compte (tâche T18). */
+    INVITATION_REMPLIE,
+    /** Le secrétaire général a validé une fiche : le compte est créé (tâche T18). */
+    INVITATION_VALIDEE,
+    /** Le secrétaire général a refusé une fiche, avec motif (tâche T18). */
+    INVITATION_REFUSEE,
     /** Le secrétaire général a créé un compte membre. */
     MEMBRE_CREE,
     /** Une fiche de membre a été modifiée. */
