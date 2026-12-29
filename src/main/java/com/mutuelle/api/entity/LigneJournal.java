@@ -54,7 +54,7 @@ public class LigneJournal {
     private String roleActeur;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "action", nullable = false, length = 40)
+    @Column(name = "action", nullable = false, length = 60)
     private ActionJournal action;
 
     /** Famille de l'objet touché : versement, sortie, membre, parametres… */

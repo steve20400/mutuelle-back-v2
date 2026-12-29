@@ -38,7 +38,7 @@ public class LigneJournalSecurite {
     private String compteId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "action", nullable = false, length = 40)
+    @Column(name = "action", nullable = false, length = 60)
     private ActionSecurite action;
 
     @Column(name = "adresse_ip", length = 45)

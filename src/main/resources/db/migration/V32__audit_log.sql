@@ -42,7 +42,9 @@ CREATE TABLE journal_operations (
     type_acteur     VARCHAR(10)  NOT NULL,
     acteur_id       VARCHAR(36),
     role_acteur     VARCHAR(40),
-    action          VARCHAR(40)  NOT NULL,
+    -- 60 et non 40 : le plus long nom d'action en fait deja 39, et une ligne de
+    -- journal qui ne s'ecrit pas fait echouer l'operation qu'elle devait tracer.
+    action          VARCHAR(60)  NOT NULL,
     -- Sur quoi : versement, sortie, membre, paramètres...
     type_cible      VARCHAR(20),
     cible_id        VARCHAR(36),
@@ -69,7 +71,7 @@ CREATE TABLE journal_securite (
     date_action   TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     type_compte   VARCHAR(10) NOT NULL,
     compte_id     VARCHAR(36) NOT NULL,
-    action        VARCHAR(40) NOT NULL,
+    action        VARCHAR(60) NOT NULL,
     adresse_ip    VARCHAR(45),
     appareil      VARCHAR(200),
     CONSTRAINT pk_journal_securite PRIMARY KEY (id),
