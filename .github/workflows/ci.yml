@@ -58,6 +58,14 @@ jobs:
       - name: Assistant et fichier de connaissances (tache T14)
         run: python3 scripts/check-assistant.py
 
+      - name: Annotations Java a leur place
+        run: |
+          # Une annotation glissee avant un commentaire au lieu d'une declaration fait echouer
+          # le traitement des annotations : tout ce que Lombok engendre disparait, et des
+          # centaines de « symbole introuvable » s'affichent dans des fichiers sans rapport.
+          # Le vrai message est alors noye. Ce controle le trouve en une seconde.
+          python3 scripts/check-java-annotations.py
+
       - name: Textes des erreurs (tache T1)
         run: |
           # Verifie d'un coup : chaque code a son texte, aucun texte n'est orphelin,

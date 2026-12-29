@@ -336,7 +336,6 @@ public class SortieService {
         return saved;
     }
 
-    @Transactional
     /**
      * Annulation par le membre lui-même, tant qu'aucun des deux niveaux n'a tranché (tâche T15).
      *
@@ -365,6 +364,7 @@ public class SortieService {
         return saved;
     }
 
+    @Transactional
     public Sortie accepterSg(String sortieId) {
         exerciceService.requireExerciceEnCours();
         Sortie sortie = sortieRepository.findById(sortieId)
