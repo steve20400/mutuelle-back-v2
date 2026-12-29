@@ -717,9 +717,9 @@ jobs:
 
           # Aucune valeur secrete, jamais : ni mot de passe, ni code, ni jeton.
           check "aucun mot de passe dans le journal" 0 \
-            "$(sql13 \"SELECT count(*) FROM journal_operations WHERE details::text ILIKE '%mot_de_passe%' OR details::text ILIKE '%password%' OR details::text ILIKE '%MonMot2Passe%'\" | tr -d ' ')"
+            "$(sql13 "SELECT count(*) FROM journal_operations WHERE details::text ILIKE '%mot_de_passe%' OR details::text ILIKE '%password%' OR details::text ILIKE '%MonMot2Passe%'" | tr -d ' ')"
           check "aucun code secret dans le journal" 0 \
-            "$(sql13 \"SELECT count(*) FROM journal_operations WHERE details::text ~ '[0-9]{4,6}' AND details::text ILIKE '%pin%'\" | tr -d ' ')"
+            "$(sql13 "SELECT count(*) FROM journal_operations WHERE details::text ~ '[0-9]{4,6}' AND details::text ILIKE '%pin%'" | tr -d ' ')"
 
           # --- Le journal de securite : au titulaire, et a lui seul ---
           ACTIVITE=$API/api/auth/activite
@@ -735,7 +735,7 @@ jobs:
           # Les connexions NE DOIVENT PAS figurer au journal general : elles ne regardent que
           # le titulaire.
           check "les connexions ne sont pas au journal general" 0 \
-            "$(sql13 \"SELECT count(*) FROM journal_operations WHERE action::text LIKE '%CONNEXION%'\" | tr -d ' ')"
+            "$(sql13 "SELECT count(*) FROM journal_operations WHERE action::text LIKE '%CONNEXION%'" | tr -d ' ')"
 
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }
