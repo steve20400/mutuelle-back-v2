@@ -62,4 +62,12 @@ public class Sortie {
     @Column(name = "statut", nullable = false, length = 50)
     @Builder.Default
     private StatutSortie statut = StatutSortie.en_attente_secretaire_general;
+
+    /**
+     * Pourquoi la demande a été refusée, tel que le bureau l'a écrit (tâche T15). Montré au
+     * membre : un refus sans motif l'oblige à aller demander, ce qui est précisément ce que
+     * l'application devait éviter. Nul tant qu'il n'y a pas eu de refus.
+     */
+    @Column(name = "motif_refus", length = 300)
+    private String motifRefus;
 }

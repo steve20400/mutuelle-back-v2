@@ -4,7 +4,7 @@ Fichier généré par `scripts/list-routes.py` à partir du code : ne pas modifi
 Adresses de base : `src/main/java/com/mutuelle/api/config/Routes.java`.
 Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 
-**92 routes.**
+**94 routes.**
 
 ## Activite
 
@@ -190,6 +190,7 @@ Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 | GET | `/api/sorties/en-attente-tr` |
 | POST | `/api/sorties/{id}/accepter-sg` |
 | POST | `/api/sorties/{id}/accepter-tr` |
+| POST | `/api/sorties/{id}/annuler` |
 | POST | `/api/sorties/{id}/confirmer-membre` |
 | POST | `/api/sorties/{id}/refuser-sg` |
 | POST | `/api/sorties/{id}/refuser-tr` |
@@ -211,4 +212,5 @@ Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 | GET | `/api/versements/membre/{membreId}` |
 | POST | `/api/versements/solidarite` |
 | POST | `/api/versements/{id}/accepter` |
+| POST | `/api/versements/{id}/annuler` |
 | POST | `/api/versements/{id}/refuser` |

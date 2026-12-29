@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.dto.MotifRefusRequest;
 import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.RemboursementRequest;
 import com.mutuelle.api.entity.Remboursement;
@@ -43,8 +44,9 @@ public class RemboursementController {
 
     @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/{id}/refuser")
-    public ResponseEntity<?> refuserRemboursement(@PathVariable String id) {
-        Remboursement remboursement = remboursementService.refuserRemboursement(id);
+    public ResponseEntity<?> refuserRemboursement(@PathVariable String id,
+                                                  @Valid @RequestBody MotifRefusRequest motif) {
+        Remboursement remboursement = remboursementService.refuserRemboursement(id, motif.getMotif());
         return ResponseEntity.ok(remboursement);
     }
 }

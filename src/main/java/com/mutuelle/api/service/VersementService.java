@@ -319,7 +319,35 @@ public class VersementService {
         return saved;
     }
 
-    public Versement refuserVersement(String versementId) {
+    /**
+     * Annulation par le membre lui-même, tant que le trésorier n'a pas validé (tâche T15).
+     *
+     * <p>Une épargne déclarée par erreur, une inscription payée deux fois : il fallait jusqu'ici
+     * demander au trésorier de la refuser, c'est-à-dire déranger quelqu'un pour défaire ce qu'on
+     * vient de faire. <b>Réservée au demandeur, le bureau compris</b> : annuler n'est pas
+     * refuser, et le journal distingue les deux.</p>
+     */
+    public Versement annulerVersement(String versementId) {
+        Versement versement = versementRepository.findById(versementId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PAYMENT_NOT_FOUND));
+        currentAccount.requireSelf(versement.getMembre() == null ? null : versement.getMembre().getId());
+
+        if (versement.getStatut() != StatutVersement.en_attente) {
+            // Déjà validée : l'argent a bougé, il n'y a plus rien à annuler.
+            throw new BusinessException(ErrorCode.INVALID_STATUS, "status", versement.getStatut());
+        }
+
+        versement.setStatut(StatutVersement.annule);
+        Versement saved = versementRepository.save(versement);
+        notifier.publish(DataChangeType.PAYMENT_REFUSED,
+                versement.getMembre() == null ? null : versement.getMembre().getId(), saved.getId());
+        journal.record(ActionJournal.VERSEMENT_ANNULE, "versement", saved.getId(),
+                versement.getMembre() == null ? null : versement.getMembre().getId(),
+                versement.getMontant(), StatutVersement.en_attente.name(), StatutVersement.annule.name());
+        return saved;
+    }
+
+    public Versement refuserVersement(String versementId, String motif) {
         exerciceService.requireExerciceEnCours();
         Versement versement = versementRepository.findById(versementId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PAYMENT_NOT_FOUND));
@@ -329,9 +357,13 @@ public class VersementService {
         }
 
         versement.setStatut(StatutVersement.refuse);
+        // Le motif est montré au membre : un refus sans explication l'oblige à aller demander,
+        // ce que l'application devait justement éviter (tâche T15).
+        versement.setMotifRefus(motif);
         Versement saved = versementRepository.save(versement);
 
-        evenements.demandeRefusee(versement.getMembre(), versement.getRaison().name(), versement.getMontant());
+        evenements.demandeRefusee(versement.getMembre(), versement.getRaison().name(),
+                versement.getMontant(), motif);
         // Evenement precis pour les ecrans ouverts (tache T12) : type, membre concerne et
         // identifiant de l'operation, sans aucune donnee personnelle ni montant.
         notifier.publish(DataChangeType.PAYMENT_REFUSED,

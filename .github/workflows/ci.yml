@@ -163,7 +163,14 @@ jobs:
           check "pret : plus de refus pour la solidarite" "0" "$(curl -s $API/api/membres/$id/eligible-pret | jq -r '.message' | grep -ci solidarit)"
           # Refus d'un remboursement par le tresorier : le statut refuse_tr est desormais accepte
           # par la base (sous MySQL, la contrainte le rejetait et le refus tombait en erreur 500)
-          check "refus d'un remboursement en attente" 200 "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/api/remboursements/70000000-0000-4000-8000-000000000002/refuser)"
+          # Le motif est obligatoire depuis la tache T15 : un refus sans explication obligeait le
+          # membre a aller demander pourquoi.
+          check "refus d'un remboursement en attente" 200 "$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+            -H 'Content-Type: application/json' -d '{"motif":"Montant superieur au reste du."}' \
+            $API/api/remboursements/70000000-0000-4000-8000-000000000002/refuser)"
+          check "refus sans motif refuse" VALIDATION_FAILED "$(curl -s -X POST \
+            -H 'Content-Type: application/json' -d '{}' \
+            $API/api/remboursements/70000000-0000-4000-8000-000000000002/refuser | jq -r '.code // empty')"
           # Courriel sans tenir compte des majuscules, comme sous MySQL (colonne CITEXT)
           check "connexion avec majuscules dans le courriel" 200 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"Ernest.Mballa@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre)"
           # Postes du bureau : changer le mot de passe ou l'identifiant exige le mot de passe actuel
@@ -789,6 +796,64 @@ jobs:
           check "assistant : le quota est par compte" true \
             "$(curl -s -X POST -H "Authorization: Bearer $autre_token" -H 'Content-Type: application/json' \
                -d '{"messages":[{"auteur":"membre","texte":"et moi ?"}]}' $ASSISTANT/messages | jq -r '(.texte | length) > 0')"
+
+          # --- Tache T15 : annulation par le demandeur et motif de refus ---
+          # La preuve de code secret est reprise ici : celle du bloc du temps reel a pu expirer.
+          pin_t15=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d '{"pin":"1234"}' $API/api/auth/pin/verify | jq -r '.pinToken // empty')
+          a_annuler=$(curl -s -w '\n%{http_code}' -X POST -H "Authorization: Bearer $member_token" \
+            -H "X-Pin-Token: $pin_t15" -H 'Content-Type: application/json' \
+            -d "{\"membreId\":\"$member_id\",\"montant\":800}" $API/api/versements/epargne)
+          annul_id=$(echo "$a_annuler" | sed '$d' | jq -r '.id // empty')
+          check "versement cree pour l'annulation" 201 "$(echo "$a_annuler" | tail -1)"
+          # Un autre membre ne peut pas annuler ce qui n'est pas a lui.
+          check "un autre membre ne peut pas annuler" FORBIDDEN_NOT_OWNER \
+            "$(curl -s -X POST -H "Authorization: Bearer $autre_token" $API/api/versements/$annul_id/annuler | jq -r '.code // empty')"
+          # Le bureau non plus : annuler n'est pas refuser, et le journal distingue les deux.
+          check "le bureau ne peut pas annuler" FORBIDDEN_NOT_OWNER \
+            "$(curl -s -X POST -H "Authorization: Bearer $tresor" $API/api/versements/$annul_id/annuler | jq -r '.code // empty')"
+          check "le demandeur annule sa declaration" 200 \
+            "$(http_status -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t15" $API/api/versements/$annul_id/annuler)"
+          check "statut annule" annule \
+            "$(curl -s -H "Authorization: Bearer $member_token" $API/api/versements/membre/$member_id | jq -r "[.[] | select(.id == \"$annul_id\")][0].statut")"
+          check "annuler deux fois refuse" INVALID_STATUS \
+            "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t15" $API/api/versements/$annul_id/annuler | jq -r '.code // empty')"
+          # L'annulation figure au journal, distincte d'un refus.
+          check "annulation au journal" VERSEMENT_ANNULE \
+            "$(curl -s -H "Authorization: Bearer $president" "$JOURNAL?membreId=$member_id&taille=200" \
+               | jq -r "[.lignes[] | select(.cibleId == \"$annul_id\" and .action == \"VERSEMENT_ANNULE\")][0].action // empty")"
+
+          # Le motif de refus est obligatoire, et il est montre au membre.
+          a_refuser=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t15" \
+            -H 'Content-Type: application/json' -d "{\"membreId\":\"$member_id\",\"montant\":900}" \
+            $API/api/versements/epargne | jq -r '.id // empty')
+          check "refus sans motif refuse" VALIDATION_FAILED \
+            "$(curl -s -X POST -H "Authorization: Bearer $tresor" -H 'Content-Type: application/json' -d '{}' \
+               $API/api/versements/$a_refuser/refuser | jq -r '.code // empty')"
+          check "motif trop court refuse" VALIDATION_FAILED \
+            "$(curl -s -X POST -H "Authorization: Bearer $tresor" -H 'Content-Type: application/json' -d '{"motif":"non"}' \
+               $API/api/versements/$a_refuser/refuser | jq -r '.code // empty')"
+          check "refus avec motif accepte" 200 \
+            "$(http_status -X POST -H "Authorization: Bearer $tresor" -H 'Content-Type: application/json' \
+               -d '{"motif":"Somme non recue a la tresorerie."}' $API/api/versements/$a_refuser/refuser)"
+          check "le membre voit le motif" "Somme non recue a la tresorerie." \
+            "$(curl -s -H "Authorization: Bearer $member_token" $API/api/versements/membre/$member_id | jq -r "[.[] | select(.id == \"$a_refuser\")][0].motifRefus")"
+
+          # Une sortie s'annule tant qu'aucun des deux niveaux n'a tranche, et plus apres.
+          sortie_t15=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t15" \
+            -H 'Content-Type: application/json' -d "{\"membreId\":\"$member_id\",\"montant\":700}" \
+            $API/api/sorties/demande-retrait | jq -r '.id // empty')
+          check "sortie creee pour l'annulation" true "$([ -n "$sortie_t15" ] && echo true || echo false)"
+          check "le demandeur annule sa sortie" 200 \
+            "$(http_status -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t15" $API/api/sorties/$sortie_t15/annuler)"
+          sortie_validee=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t15" \
+            -H 'Content-Type: application/json' -d "{\"membreId\":\"$member_id\",\"montant\":600}" \
+            $API/api/sorties/demande-retrait | jq -r '.id // empty')
+          curl -s -o /dev/null -X POST -H "Authorization: Bearer $sg_token" $API/api/sorties/$sortie_validee/accepter-sg
+          curl -s -o /dev/null -X POST -H "Authorization: Bearer $tresor" $API/api/sorties/$sortie_validee/accepter-tr
+          check "une sortie validee ne s'annule plus" INVALID_STATUS \
+            "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t15" \
+               $API/api/sorties/$sortie_validee/annuler | jq -r '.code // empty')"
 
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }

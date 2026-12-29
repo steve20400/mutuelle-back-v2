@@ -213,7 +213,7 @@ public class RemboursementService {
         return saved;
     }
 
-    public Remboursement refuserRemboursement(String remboursementId) {
+    public Remboursement refuserRemboursement(String remboursementId, String motif) {
         exerciceService.requireExerciceEnCours();
         Remboursement remboursement = remboursementRepository.findById(remboursementId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.REPAYMENT_NOT_FOUND));
@@ -223,6 +223,8 @@ public class RemboursementService {
         }
 
         remboursement.setStatut("refuse_tr");
+        // Montré au membre : un refus sans motif l'oblige à aller demander (tâche T15).
+        remboursement.setMotifRefus(motif);
         Remboursement saved = remboursementRepository.save(remboursement);
 
         log.info("[NOTIFICATION - TRESORIER] Remboursement {} refusé (montant: {}, prêt: {}).",

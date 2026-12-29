@@ -48,11 +48,17 @@ public class NotificationEvents {
                 "montant", montant == null ? BigDecimal.ZERO : montant));
     }
 
-    /** La demande du membre a été refusée. */
-    public void demandeRefusee(Membre membre, String operation, BigDecimal montant) {
+    /**
+     * La demande du membre a été refusée, avec son motif (tâche T15).
+     *
+     * <p>Le motif voyage jusque dans la notification : c'est souvent le seul endroit où le membre
+     * la lira, et « demande refusée » tout court l'oblige à aller demander pourquoi.</p>
+     */
+    public void demandeRefusee(Membre membre, String operation, BigDecimal montant, String motif) {
         notifications.notifyMembre(membre, TypeNotification.DEMANDE_REFUSEE, Map.of(
                 "operation", operation,
-                "montant", montant == null ? BigDecimal.ZERO : montant));
+                "montant", montant == null ? BigDecimal.ZERO : montant,
+                "motif", motif == null || motif.isBlank() ? "" : motif));
     }
 
     /** Un emprunt vient d'être accordé. */

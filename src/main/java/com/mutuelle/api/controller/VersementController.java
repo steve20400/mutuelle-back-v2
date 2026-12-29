@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.dto.MotifRefusRequest;
 import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.DemandeInscriptionRequest;
 import com.mutuelle.api.dto.DemandeSolidariteRequest;
@@ -80,10 +81,18 @@ public class VersementController {
         return ResponseEntity.ok(versement);
     }
 
+    /** Annulation par le membre lui-même, tant que le trésorier n'a pas validé (tâche T15). */
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
+    @PostMapping("/{id}/annuler")
+    public ResponseEntity<?> annulerVersement(@PathVariable String id) {
+        return ResponseEntity.ok(versementService.annulerVersement(id));
+    }
+
     @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/{id}/refuser")
-    public ResponseEntity<?> refuserVersement(@PathVariable String id) {
-        Versement versement = versementService.refuserVersement(id);
+    public ResponseEntity<?> refuserVersement(@PathVariable String id,
+                                              @Valid @RequestBody MotifRefusRequest motif) {
+        Versement versement = versementService.refuserVersement(id, motif.getMotif());
         return ResponseEntity.ok(versement);
     }
 

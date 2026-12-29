@@ -1,5 +1,6 @@
 package com.mutuelle.api.controller;
 
+import com.mutuelle.api.dto.MotifRefusRequest;
 import com.mutuelle.api.config.Routes;
 import com.mutuelle.api.dto.DemandeAideRequest;
 import com.mutuelle.api.dto.DemandePretRequest;
@@ -91,6 +92,13 @@ public class SortieController {
         return ResponseEntity.ok(sortie);
     }
 
+    /** Annulation par le membre lui-même, tant qu'aucun niveau n'a tranché (tâche T15). */
+    @RequiresSecurityLevel(SecurityLevel.OPERATION)
+    @PostMapping("/sorties/{id}/annuler")
+    public ResponseEntity<?> annulerSortie(@PathVariable String id) {
+        return ResponseEntity.ok(sortieService.annulerSortie(id));
+    }
+
     @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/sorties/{id}/accepter-sg")
     public ResponseEntity<?> accepterSg(@PathVariable String id) {
@@ -100,8 +108,9 @@ public class SortieController {
 
     @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/sorties/{id}/refuser-sg")
-    public ResponseEntity<?> refuserSg(@PathVariable String id) {
-        Sortie sortie = sortieService.refuserSg(id);
+    public ResponseEntity<?> refuserSg(@PathVariable String id,
+                                      @Valid @RequestBody MotifRefusRequest motif) {
+        Sortie sortie = sortieService.refuserSg(id, motif.getMotif());
         return ResponseEntity.ok(sortie);
     }
 
@@ -114,8 +123,9 @@ public class SortieController {
 
     @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/sorties/{id}/refuser-tr")
-    public ResponseEntity<?> refuserTr(@PathVariable String id) {
-        Sortie sortie = sortieService.refuserTr(id);
+    public ResponseEntity<?> refuserTr(@PathVariable String id,
+                                      @Valid @RequestBody MotifRefusRequest motif) {
+        Sortie sortie = sortieService.refuserTr(id, motif.getMotif());
         return ResponseEntity.ok(sortie);
     }
 

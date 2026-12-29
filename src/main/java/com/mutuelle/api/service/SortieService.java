@@ -337,6 +337,34 @@ public class SortieService {
     }
 
     @Transactional
+    /**
+     * Annulation par le membre lui-même, tant qu'aucun des deux niveaux n'a tranché (tâche T15).
+     *
+     * <p><b>Réservée au demandeur, le bureau compris</b> : annuler n'est pas refuser. Une fois
+     * que le trésorier a accepté, l'argent est engagé et il n'y a plus rien à annuler.</p>
+     */
+    @Transactional
+    public Sortie annulerSortie(String sortieId) {
+        Sortie sortie = sortieRepository.findById(sortieId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.DISBURSEMENT_NOT_FOUND));
+        currentAccount.requireSelf(sortie.getMembre() == null ? null : sortie.getMembre().getId());
+
+        if (sortie.getStatut() != StatutSortie.en_attente_secretaire_general
+                && sortie.getStatut() != StatutSortie.en_attente_tresorier) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS, "status", sortie.getStatut());
+        }
+
+        String statutAvant = sortie.getStatut().name();
+        sortie.setStatut(StatutSortie.annule);
+        Sortie saved = sortieRepository.save(sortie);
+        notifier.publish(DataChangeType.DISBURSEMENT_REFUSED,
+                sortie.getMembre() == null ? null : sortie.getMembre().getId(), saved.getId());
+        journal.record(ActionJournal.SORTIE_ANNULEE, "sortie", saved.getId(),
+                sortie.getMembre() == null ? null : sortie.getMembre().getId(),
+                sortie.getMontant(), statutAvant, StatutSortie.annule.name());
+        return saved;
+    }
+
     public Sortie accepterSg(String sortieId) {
         exerciceService.requireExerciceEnCours();
         Sortie sortie = sortieRepository.findById(sortieId)
@@ -364,7 +392,7 @@ public class SortieService {
     }
 
     @Transactional
-    public Sortie refuserSg(String sortieId) {
+    public Sortie refuserSg(String sortieId, String motif) {
         exerciceService.requireExerciceEnCours();
         Sortie sortie = sortieRepository.findById(sortieId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DISBURSEMENT_NOT_FOUND));
@@ -376,6 +404,8 @@ public class SortieService {
         // Retenu avant la modification : le journal doit dire d'ou l'on vient (tache T13).
         String statutAvant = sortie.getStatut().name();
         sortie.setStatut(StatutSortie.refuse_par_sg_refuse_par_tr);
+        // Montré au membre : un refus sans motif l'oblige à aller demander (tâche T15).
+        sortie.setMotifRefus(motif);
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - REFUS SG] La demande d'aide {} a été refusée par le SG. Statut actuel: {}",
                 sortieId, saved.getStatut());
@@ -424,7 +454,7 @@ public class SortieService {
     }
 
     @Transactional
-    public Sortie refuserTr(String sortieId) {
+    public Sortie refuserTr(String sortieId, String motif) {
         exerciceService.requireExerciceEnCours();
         Sortie sortie = sortieRepository.findById(sortieId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DISBURSEMENT_NOT_FOUND));
@@ -436,6 +466,8 @@ public class SortieService {
         // Retenu avant la modification : le journal doit dire d'ou l'on vient (tache T13).
         String statutAvant = sortie.getStatut().name();
         sortie.setStatut(StatutSortie.accepte_par_sg_refuse_par_tr);
+        // Montré au membre : un refus sans motif l'oblige à aller demander (tâche T15).
+        sortie.setMotifRefus(motif);
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - REFUS TRÉSO] La sortie {} a été refusée par le Trésorier. Statut actuel: {}",
                 sortieId, saved.getStatut());
