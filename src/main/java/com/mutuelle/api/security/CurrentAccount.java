@@ -42,6 +42,9 @@ public class CurrentAccount {
 
     private static final String MEMBER_ROLE = "ROLE_MEMBRE";
 
+    /** Préfixe dont Spring Security entoure les rôles, par opposition à ses propres autorités. */
+    private static final String ROLE_PREFIX = "ROLE_";
+
     /**
      * Refuse la demande si elle est envoyée par un membre pour un autre membre que lui.
      * Les postes du bureau passent : leur droit d'agir est déjà contrôlé par rôle.
@@ -85,12 +88,17 @@ public class CurrentAccount {
      * <p>Utilisé par le journal des opérations (tâche T13), qui recopie l'intitulé dans la ligne
      * plutôt que de s'en remettre à l'identifiant : un poste change de titulaire d'un exercice à
      * l'autre, et la ligne doit rester lisible telle qu'elle a été écrite.</p>
+     *
+     * <p><b>Seules les autorités préfixées sont retenues.</b> Spring Security en ajoute d'autres
+     * de son côté — {@code FACTOR_BEARER} pour dire que l'authentification s'est faite par jeton —
+     * qui ne sont pas des rôles de la mutuelle et n'ont rien à faire dans une ligne de journal.</p>
      */
     public Set<String> roles() {
         return authentication()
                 .map(authentication -> authentication.getAuthorities().stream()
                         .map(GrantedAuthority::getAuthority)
-                        .map(role -> role.startsWith("ROLE_") ? role.substring("ROLE_".length()) : role)
+                        .filter(authority -> authority.startsWith(ROLE_PREFIX))
+                        .map(authority -> authority.substring(ROLE_PREFIX.length()))
                         .collect(Collectors.toCollection(LinkedHashSet::new)))
                 .map(roles -> (Set<String>) roles)
                 .orElseGet(Set::of);

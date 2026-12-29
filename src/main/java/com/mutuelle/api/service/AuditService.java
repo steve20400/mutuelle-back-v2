@@ -40,10 +40,15 @@ import java.util.Optional;
  * réussit, la ligne l'est. C'est ce qui empêche un journal de raconter une histoire différente de
  * celle de la base.</p>
  *
- * <p><b>Un défaut du journal ne doit pas faire échouer l'opération.</b> Les erreurs sont
- * rattrapées et consignées dans les journaux du serveur : refuser le versement d'un membre parce
- * qu'une ligne d'historique n'a pas pu s'écrire serait une mauvaise affaire. La contrepartie est
- * assumée et écrite ici pour qu'elle ne surprenne personne.</p>
+ * <p><b>Une ligne du journal des opérations qui ne s'écrit pas fait échouer l'opération</b>, et
+ * c'est voulu : les deux doivent raconter la même histoire. Rattraper l'erreur ici ne servirait
+ * d'ailleurs à rien — une écriture refusée marque la transaction comme perdue, et l'opération
+ * échouerait de toute façon à la validation. Mieux vaut l'échec franc qu'un rattrapage qui
+ * promet une protection qu'il ne donne pas.</p>
+ *
+ * <p>Le journal de sécurité, lui, est écrit hors de toute transaction métier — à la connexion,
+ * par exemple. Son échec est donc réellement isolable, et il est rattrapé : personne ne doit se
+ * voir refuser une connexion légitime parce qu'une ligne d'historique n'a pas pu s'écrire.</p>
  */
 @Service
 public class AuditService {
@@ -90,28 +95,22 @@ public class AuditService {
     public void record(ActionJournal action, String typeCible, String cibleId, String membreId,
                        BigDecimal montant, String statutAvant, String statutApres,
                        Map<String, Object> details) {
-        try {
-            HttpServletRequest requete = requeteCourante().orElse(null);
-            journal.save(LigneJournal.builder()
-                    .typeActeur(typeActeur())
-                    .acteurId(currentAccount.subject().orElse(null))
-                    .roleActeur(roleActeur())
-                    .action(action)
-                    .typeCible(typeCible)
-                    .cibleId(cibleId)
-                    .membreId(membreId)
-                    .montant(montant)
-                    .statutAvant(statutAvant)
-                    .statutApres(statutApres)
-                    .details(details == null ? new HashMap<>() : new HashMap<>(details))
-                    .adresseIp(requete == null ? null : requete.getRemoteAddr())
-                    .appareil(appareil(requete))
-                    .build());
-        } catch (RuntimeException e) {
-            // Voir la description de la classe : une ligne d'historique qui ne s'écrit pas ne
-            // doit pas faire échouer l'opération d'un membre.
-            log.error("[JOURNAL] Ligne {} non ecrite pour la cible {}", action, cibleId, e);
-        }
+        HttpServletRequest requete = requeteCourante().orElse(null);
+        journal.save(LigneJournal.builder()
+                .typeActeur(typeActeur())
+                .acteurId(currentAccount.subject().orElse(null))
+                .roleActeur(roleActeur())
+                .action(action)
+                .typeCible(typeCible)
+                .cibleId(cibleId)
+                .membreId(membreId)
+                .montant(montant)
+                .statutAvant(statutAvant)
+                .statutApres(statutApres)
+                .details(details == null ? new HashMap<>() : new HashMap<>(details))
+                .adresseIp(requete == null ? null : requete.getRemoteAddr())
+                .appareil(appareil(requete))
+                .build());
     }
 
     /**
