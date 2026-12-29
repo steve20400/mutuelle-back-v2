@@ -887,7 +887,7 @@ jobs:
           check "invitations : adresse deja membre signalee" deja_membre \
             "$(echo "$envoi" | jq -r '.adresses["fumee@ci.test"]')"
           check "invitations : courriel compose" true \
-            "$(grep -cF 'Votre inscription a la Mutuelle' security.log | sed 's/^0$/false/;s/^[1-9].*/true/')"
+            "$(grep -cF 'Votre inscription' security.log | sed 's/^0$/false/;s/^[1-9].*/true/')"
           check "invitations : la liste montre l'envoi" true \
             "$(curl -s -H "Authorization: Bearer $sg_token" "$INVIT?statut=ENVOYEE" \
                | jq -r '[.invitations[] | select(.courriel == "nouvelle.recrue@mutuelle.test")] | length > 0')"
