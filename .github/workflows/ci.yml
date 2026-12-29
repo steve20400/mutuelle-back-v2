@@ -46,6 +46,15 @@ jobs:
       - name: Recuperer le code
         uses: actions/checkout@v5
 
+      - name: Syntaxe des scripts de verification
+        run: |
+          # Les etapes de verification sont de longs scripts shell, avec des guillemets
+          # imbriques. Une faute de syntaxe ne se voit qu'a l'execution, parfois a la
+          # derniere ligne, apres la compilation et plusieurs minutes de verifications.
+          # « bash -n » la trouve en une seconde, et ici.
+          python3 -m pip install --quiet pyyaml
+          python3 scripts/check-ci-shell.py
+
       - name: Textes des erreurs (tache T1)
         run: |
           # Verifie d'un coup : chaque code a son texte, aucun texte n'est orphelin,
