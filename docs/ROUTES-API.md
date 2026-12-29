@@ -4,7 +4,7 @@ Fichier généré par `scripts/list-routes.py` à partir du code : ne pas modifi
 Adresses de base : `src/main/java/com/mutuelle/api/config/Routes.java`.
 Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 
-**100 routes.**
+**101 routes.**
 
 ## Activite
 
@@ -90,6 +90,7 @@ Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 | POST | `/api/membres/{id}/debloquer` |
 | POST | `/api/membres/{id}/langue` |
 | POST | `/api/membres/{id}/modifier-mot-de-passe` |
+| GET | `/api/membres/{id}/reactivation` |
 | POST | `/api/membres/{id}/reinitialiser-mot-de-passe` |
 
 ## Notification

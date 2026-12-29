@@ -1,5 +1,8 @@
 package com.mutuelle.api.service;
 
+import com.mutuelle.api.repository.PosteRepository;
+import com.mutuelle.api.error.Messages;
+import com.mutuelle.api.entity.IntitulePoste;
 import com.mutuelle.api.dto.CreateMembreRequest;
 import com.mutuelle.api.dto.ReplenishmentShares;
 import com.mutuelle.api.entity.ActionJournal;
@@ -17,7 +20,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -59,6 +64,12 @@ public class MembreService {
 
     @Autowired
     private AuditService journal;
+
+    @Autowired
+    private PosteRepository posteRepository;
+
+    @Autowired
+    private Messages messages;
 
     public List<Membre> getAllMembres() {
         return membreRepository.findAll();
@@ -251,6 +262,37 @@ public class MembreService {
         // Journal des operations (tache T13).
         journal.record(ActionJournal.MEMBRE_MODIFIE, "membre", id, id);
         return enregistre;
+    }
+
+    /**
+     * De quoi écrire au secrétaire général pour demander la réactivation de son compte (T20).
+     *
+     * <p>Pas de messagerie dans l'application : c'est un choix, et il tient au temps réel qu'elle
+     * imposerait pour rien. Le téléphone ouvre son propre logiciel de courrier, avec un objet et
+     * un texte déjà écrits — que la personne <b>modifie si elle veut</b>. Les textes viennent du
+     * catalogue de messages comme tout le reste, pour qu'on les reformule sans toucher au
+     * programme.</p>
+     *
+     * @return l'adresse du secrétaire général, l'objet et le corps du message
+     */
+    public Map<String, String> messageDeReactivation(String id) {
+        currentAccount.requireSelfOrBoard(id);
+        Membre membre = membreRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+
+        Map<String, Object> valeurs = Map.of(
+                "nom", (membre.getNom() == null ? "" : membre.getNom()).trim(),
+                "prenom", (membre.getPrenom() == null ? "" : membre.getPrenom()).trim(),
+                "dette", membre.getDetteSolidarite() == null ? BigDecimal.ZERO : membre.getDetteSolidarite());
+
+        Map<String, String> message = new LinkedHashMap<>();
+        // L'adresse du secrétaire général est son identifiant de connexion : il n'y en a pas
+        // d'autre, et la recopier ailleurs la ferait vieillir.
+        message.put("destinataire", posteRepository.findByIntitule(IntitulePoste.SECRETAIRE_GENERAL)
+                .map(poste -> poste.getLogin()).orElse(""));
+        message.put("objet", messages.text("reactivation.objet", valeurs));
+        message.put("corps", messages.text("reactivation.corps", valeurs));
+        return message;
     }
 
     /** Vrai si la valeur envoyée est différente de celle enregistrée, espaces et casse mis à part. */

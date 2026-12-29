@@ -181,6 +181,14 @@ public enum ErrorCode {
     PAYMENT_METHOD_INCONSISTENT(HttpStatus.BAD_REQUEST),
     /** Paiement en espèces sans dire à qui : c'est précisément ce qu'il faut savoir. */
     CASH_RECIPIENT_REQUIRED(HttpStatus.BAD_REQUEST),
+
+    // --- Compte désactivé (tâche T20) ----------------------------------------
+    /**
+     * Le compte est désactivé : sa dette de solidarité a atteint le seuil. Le membre peut
+     * toujours se connecter et <b>payer</b> — c'est ainsi qu'il sortira de cette situation —
+     * mais il ne peut plus rien demander. Il n'est jamais supprimé.
+     */
+    ACCOUNT_DEACTIVATED(HttpStatus.CONFLICT),
     POSITION_VACANT(HttpStatus.NOT_FOUND),
     /** Adresse inconnue : renvoyée dans la même forme que le reste, et non en page HTML. */
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND),

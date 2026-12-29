@@ -188,6 +188,12 @@ public class SortieService {
     public EligibilityResponse verifierEligibilitePret(String membreId) {
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        // Compte désactivé (tâche T20) : il peut encore PAYER — c'est ainsi qu'il en sortira —
+        // mais plus rien DEMANDER. Dit explicitement, et non masqué derrière le refus pour
+        // solidarité non soldée : le membre doit savoir dans quelle situation il est.
+        if (membre.estDesactive()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DEACTIVATED);
+        }
 
         ParametresGeneraux parametres = parametresGenerauxService.getParametres();
         Integer facteurEmprunt = parametres.getFacteurEmprunt();
@@ -247,6 +253,16 @@ public class SortieService {
     public Sortie demanderPret(String membreId, BigDecimal montant, ChoixDePaiement choix) {
         currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
+
+        // Compte désactivé (tâche T20) : dit avant tout le reste. Un compte désactivé échouerait
+        // de toute façon sur l'éligibilité — sa solidarité n'est pas soldée — mais le message
+        // parlerait de solidarité et non de la situation réelle du compte.
+        if (membreRepository.findById(membreId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND))
+                .estDesactive()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DEACTIVATED);
+        }
+
         EligibilityResponse eligibility = verifierEligibilitePret(membreId);
         if (!eligibility.isEligible()) {
             throw new BusinessException(ErrorCode.LOAN_NOT_ELIGIBLE, "reason", eligibility.getMessage());
@@ -306,6 +322,12 @@ public class SortieService {
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        // Compte désactivé (tâche T20) : il peut encore PAYER — c'est ainsi qu'il en sortira —
+        // mais plus rien DEMANDER. Dit explicitement, et non masqué derrière le refus pour
+        // solidarité non soldée : le membre doit savoir dans quelle situation il est.
+        if (membre.estDesactive()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DEACTIVATED);
+        }
 
         BigDecimal epargneActuelle = membre.getEpargne() != null ? membre.getEpargne() : BigDecimal.ZERO;
 
