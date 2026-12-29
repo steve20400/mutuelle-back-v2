@@ -56,6 +56,9 @@ public class VersementService {
     @Autowired
     private DataChangeNotifier notifier;
 
+    @Autowired
+    private AuditService journal;
+
     public Versement demanderInscription(String membreId, BigDecimal montant) {
         currentAccount.requireSelfOrBoard(membreId);
         // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
@@ -96,6 +99,8 @@ public class VersementService {
         // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "inscription");
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.VERSEMENT_DEMANDE, "versement", saved.getId(), membre.getId(), montant);
 
         return saved;
     }
@@ -141,6 +146,8 @@ public class VersementService {
         // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "solidarite");
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.VERSEMENT_DEMANDE, "versement", saved.getId(), membre.getId(), montant);
 
         return saved;
     }
@@ -178,6 +185,8 @@ public class VersementService {
         // Reçu au membre, avec le lien « Ce n'est pas moi » (tâche T11) : une protection
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.VERSEMENT, saved.getId(), montant, "epargne");
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.VERSEMENT_DEMANDE, "versement", saved.getId(), membre.getId(), montant);
 
         return saved;
     }
@@ -218,6 +227,10 @@ public class VersementService {
         // identifiant de l'operation, sans aucune donnee personnelle ni montant.
         notifier.publish(DataChangeType.PAYMENT_VALIDATED,
                 versement.getMembre() == null ? null : versement.getMembre().getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.VERSEMENT_ACCEPTE, "versement", saved.getId(),
+                versement.getMembre() == null ? null : versement.getMembre().getId(),
+                versement.getMontant(), StatutVersement.en_attente.name(), StatutVersement.accepte.name());
 
         if (versement.getRaison() == RaisonVersement.inscription) {
             // Mettre à jour le champ 'dette_inscription' du membre en soustrayant le montant du versement
@@ -323,6 +336,10 @@ public class VersementService {
         // identifiant de l'operation, sans aucune donnee personnelle ni montant.
         notifier.publish(DataChangeType.PAYMENT_REFUSED,
                 versement.getMembre() == null ? null : versement.getMembre().getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.VERSEMENT_REFUSE, "versement", saved.getId(),
+                versement.getMembre() == null ? null : versement.getMembre().getId(),
+                versement.getMontant(), StatutVersement.en_attente.name(), StatutVersement.refuse.name());
 
         return saved;
     }

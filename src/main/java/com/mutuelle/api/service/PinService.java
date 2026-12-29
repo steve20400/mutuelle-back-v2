@@ -1,6 +1,8 @@
 package com.mutuelle.api.service;
 
 import com.mutuelle.api.entity.Membre;
+import com.mutuelle.api.entity.ActionSecurite;
+import com.mutuelle.api.entity.TypeCompte;
 import com.mutuelle.api.entity.PinHolder;
 import com.mutuelle.api.entity.Poste;
 import com.mutuelle.api.error.BusinessException;
@@ -53,15 +55,17 @@ public class PinService {
     private final PasswordService passwordService;
     private final JwtService jwtService;
     private final CurrentAccount currentAccount;
+    private final AuditService journal;
 
     public PinService(MembreRepository membreRepository, PosteRepository posteRepository,
                       PasswordService passwordService, JwtService jwtService,
-                      CurrentAccount currentAccount) {
+                      CurrentAccount currentAccount, AuditService journal) {
         this.membreRepository = membreRepository;
         this.posteRepository = posteRepository;
         this.passwordService = passwordService;
         this.jwtService = jwtService;
         this.currentAccount = currentAccount;
+        this.journal = journal;
     }
 
     /** Le compte a-t-il déjà choisi un code ? */
@@ -80,6 +84,9 @@ public class PinService {
         resetAttempts(holder);
         save(holder);
         log.info("[CODE SECRET] Code choisi pour le compte {}", holder.getId());
+        // Journal de securite, visible du seul titulaire (tache T13). Le code lui-meme n'y
+        // figure evidemment pas : le journal dit qu'un code a ete choisi, jamais lequel.
+        journal.recordSecurity(typeDe(holder), holder.getId(), ActionSecurite.CODE_SECRET_CHOISI);
     }
 
     /**
@@ -114,6 +121,7 @@ public class PinService {
         resetAttempts(holder);
         save(holder);
         log.info("[CODE SECRET] Code modifié pour le compte {}", holder.getId());
+        journal.recordSecurity(typeDe(holder), holder.getId(), ActionSecurite.CODE_SECRET_CHANGE);
     }
 
     /**
@@ -147,6 +155,7 @@ public class PinService {
      * essais, il ne s'enchaîne pas à chaque tentative.
      */
     private BusinessException registerFailure(PinHolder holder) {
+        journal.recordSecurity(typeDe(holder), holder.getId(), ActionSecurite.CODE_SECRET_FAUX);
         int attempts = (holder.getPinFailedAttempts() == null ? 0 : holder.getPinFailedAttempts()) + 1;
         if (attempts >= MAX_ATTEMPTS) {
             LocalDateTime until = LocalDateTime.now().plus(LOCK_DURATION);
@@ -193,5 +202,10 @@ public class PinService {
         } else {
             membreRepository.save((Membre) holder);
         }
+    }
+
+    /** Sous quel type ranger ce compte au journal de securite (tache T13). */
+    private static TypeCompte typeDe(PinHolder holder) {
+        return holder instanceof Poste ? TypeCompte.POSTE : TypeCompte.MEMBRE;
     }
 }

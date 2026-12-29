@@ -46,6 +46,15 @@ jobs:
       - name: Recuperer le code
         uses: actions/checkout@v5
 
+      - name: Syntaxe des scripts de verification
+        run: |
+          # Les etapes de verification sont de longs scripts shell, avec des guillemets
+          # imbriques. Une faute de syntaxe ne se voit qu'a l'execution, parfois a la
+          # derniere ligne, apres la compilation et plusieurs minutes de verifications.
+          # « bash -n » la trouve en une seconde, et ici.
+          python3 -m pip install --quiet pyyaml
+          python3 scripts/check-ci-shell.py
+
       - name: Textes des erreurs (tache T1)
         run: |
           # Verifie d'un coup : chaque code a son texte, aucun texte n'est orphelin,
@@ -658,6 +667,84 @@ jobs:
             "$(grep -ciE 'montant|amount|1500' flux_bureau.txt || true)"
           check "l'evenement ne porte aucun courriel" 0 \
             "$(grep -c '@' flux_bureau.txt || true)"
+
+          # --- Tache T13 : journal des operations ---
+          JOURNAL=$API/api/journal
+          president=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"president@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration | jq -r '.token // empty')
+          commissaire=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"commissaire@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-administration | jq -r '.token // empty')
+          # Le journal existe pour controler les actes du bureau : celui qui en fait le plus n'y
+          # a donc pas acces, et c'est volontaire.
+          check "journal : le president lit" 200 "$(http_status -H "Authorization: Bearer $president" $JOURNAL)"
+          check "journal : le commissaire aux comptes lit" 200 "$(http_status -H "Authorization: Bearer $commissaire" $JOURNAL)"
+          check "journal : le secretaire general ne lit pas" 403 "$(http_status -H "Authorization: Bearer $sg_token" $JOURNAL)"
+          check "journal : le tresorier ne lit pas" 403 "$(http_status -H "Authorization: Bearer $tresor" $JOURNAL)"
+          check "journal : un membre ne lit pas" 403 "$(http_status -H "Authorization: Bearer $member_token" $JOURNAL)"
+          check "journal : rien sans jeton" 401 "$(http_status $JOURNAL)"
+          # Les actions viennent du serveur : une liste recopiee dans l'application se
+          # desaccorderait a la premiere action ajoutee.
+          check "journal : la liste des actions est publiee" true \
+            "$(curl -s -H "Authorization: Bearer $president" $JOURNAL/actions | jq -r 'length > 10')"
+
+          # Le parcours complet d'une sortie doit laisser trois lignes, dans l'ordre, avec les
+          # bons acteurs. C'est l'epreuve principale de la tache.
+          # Un retrait suppose une epargne disponible : on fait valider par le tresorier une des
+          # demandes envoyees plus haut, sinon la regle metier refuserait avant d'arriver au
+          # journal. Au passage, cela ajoute une ligne VERSEMENT_ACCEPTE.
+          attente_t13=$(curl -s -H "Authorization: Bearer $member_token" $API/api/versements/membre/$member_id \
+            | jq -r '[.[] | select(.statut == "en_attente" and .raison == "epargne")][0].id // empty')
+          if [ -n "$attente_t13" ]; then
+            curl -s -o /dev/null -X POST -H "Authorization: Bearer $tr_token" $API/api/versements/$attente_t13/accepter
+          fi
+          retrait_t13=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_flux" \
+            -H 'Content-Type: application/json' -d "{\"membreId\":\"$member_id\",\"montant\":600}" \
+            $API/api/sorties/demande-retrait)
+          sortie_t13=$(echo "$retrait_t13" | jq -r '.id // .data.id // empty')
+          check "sortie creee pour le journal" true "$([ -n "$sortie_t13" ] && echo true || echo false)"
+          curl -s -o /dev/null -X POST -H "Authorization: Bearer $sg_token" $API/api/sorties/$sortie_t13/accepter-sg
+          curl -s -o /dev/null -X POST -H "Authorization: Bearer $tresor" $API/api/sorties/$sortie_t13/accepter-tr
+          lignes_t13=$(curl -s -H "Authorization: Bearer $president" "$JOURNAL?membreId=$member_id&taille=200")
+          actions_t13=$(echo "$lignes_t13" | jq -r "[.lignes[] | select(.cibleId == \"$sortie_t13\")] | sort_by(.dateAction) | map(.action) | join(\",\")")
+          check "trois lignes dans l'ordre" "SORTIE_DEMANDEE,SORTIE_ACCEPTEE_PAR_SG,SORTIE_ACCEPTEE_PAR_TRESORIER" "$actions_t13"
+          acteurs_t13=$(echo "$lignes_t13" | jq -r "[.lignes[] | select(.cibleId == \"$sortie_t13\")] | sort_by(.dateAction) | map(.roleActeur) | join(\",\")")
+          check "les bons acteurs" "MEMBRE,SECRETAIRE_GENERAL,TRESORIER" "$acteurs_t13"
+          check "le montant est consigne" 600 \
+            "$(echo "$lignes_t13" | jq -r "[.lignes[] | select(.cibleId == \"$sortie_t13\" and .action == \"SORTIE_DEMANDEE\")][0].montant | floor")"
+          check "le changement d'etat est consigne" en_attente_secretaire_general \
+            "$(echo "$lignes_t13" | jq -r "[.lignes[] | select(.cibleId == \"$sortie_t13\" and .action == \"SORTIE_ACCEPTEE_PAR_SG\")][0].statutAvant")"
+
+          # Ajout seulement : la base elle-meme refuse de reecrire l'historique. Un journal
+          # qu'on peut modifier ne prouve rien.
+          sql13() { PGPASSWORD=mutuelle_ci psql -h 127.0.0.1 -U mutuelle_ci -d mutuelle_ci -tAc "$1" 2>&1; }
+          check "modification du journal refusee" 1 \
+            "$(sql13 "UPDATE journal_operations SET action = 'MEMBRE_CREE' WHERE id IS NOT NULL" | grep -ci 'ajout seulement')"
+          check "suppression du journal refusee" 1 \
+            "$(sql13 "DELETE FROM journal_operations WHERE id IS NOT NULL" | grep -ci 'ajout seulement')"
+          check "le journal n'a pas ete vide" true \
+            "$(sql13 'SELECT count(*) > 0 FROM journal_operations' | grep -c '^t$' | sed 's/^0$/false/;s/^[1-9].*/true/')"
+
+          # Aucune valeur secrete, jamais : ni mot de passe, ni code, ni jeton.
+          check "aucun mot de passe dans le journal" 0 \
+            "$(sql13 "SELECT count(*) FROM journal_operations WHERE details::text ILIKE '%mot_de_passe%' OR details::text ILIKE '%password%' OR details::text ILIKE '%MonMot2Passe%'" | tr -d ' ')"
+          check "aucun code secret dans le journal" 0 \
+            "$(sql13 "SELECT count(*) FROM journal_operations WHERE details::text ~ '[0-9]{4,6}' AND details::text ILIKE '%pin%'" | tr -d ' ')"
+
+          # --- Le journal de securite : au titulaire, et a lui seul ---
+          ACTIVITE=$API/api/auth/activite
+          activite=$(curl -s -H "Authorization: Bearer $member_token" $ACTIVITE)
+          check "activite : le titulaire voit la sienne" true "$(echo "$activite" | jq -r '.total > 0')"
+          check "activite : sa connexion y figure" true \
+            "$(echo "$activite" | jq -r '[.lignes[] | select(.action == "CONNEXION")] | length > 0')"
+          check "activite : rien sans jeton" 401 "$(http_status $ACTIVITE)"
+          # Le bureau ne voit pas l'activite d'un membre : c'est tout l'interet d'avoir separe
+          # les deux journaux. La route ne porte que sur le compte du jeton.
+          check "activite : le bureau ne voit que la sienne" true \
+            "$(curl -s -H "Authorization: Bearer $sg_token" $ACTIVITE | jq -r "[.lignes[] | select(.compteId == \"$member_id\")] | length == 0")"
+          # Les connexions NE DOIVENT PAS figurer au journal general : elles ne regardent que
+          # le titulaire.
+          check "les connexions ne sont pas au journal general" 0 \
+            "$(sql13 "SELECT count(*) FROM journal_operations WHERE action::text LIKE '%CONNEXION%'" | tr -d ' ')"
 
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }

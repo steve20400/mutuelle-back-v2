@@ -8,8 +8,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
+import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Le compte qui a envoyé la demande en cours, tel que son jeton le décrit (tâche T0).
@@ -39,6 +41,9 @@ public class CurrentAccount {
             "ROLE_PRESIDENT", "ROLE_SECRETAIRE_GENERAL", "ROLE_TRESORIER", "ROLE_COMMISSAIRE_AUX_COMPTES");
 
     private static final String MEMBER_ROLE = "ROLE_MEMBRE";
+
+    /** Préfixe dont Spring Security entoure les rôles, par opposition à ses propres autorités. */
+    private static final String ROLE_PREFIX = "ROLE_";
 
     /**
      * Refuse la demande si elle est envoyée par un membre pour un autre membre que lui.
@@ -75,6 +80,28 @@ public class CurrentAccount {
     /** Identifiant du membre concerné par le jeton, membre connecté ou titulaire du poste. */
     public Optional<String> memberId() {
         return claim("membreId").or(this::subject);
+    }
+
+    /**
+     * Rôles portés par le jeton, sans le préfixe technique : « MEMBRE », ou l'intitulé du poste.
+     *
+     * <p>Utilisé par le journal des opérations (tâche T13), qui recopie l'intitulé dans la ligne
+     * plutôt que de s'en remettre à l'identifiant : un poste change de titulaire d'un exercice à
+     * l'autre, et la ligne doit rester lisible telle qu'elle a été écrite.</p>
+     *
+     * <p><b>Seules les autorités préfixées sont retenues.</b> Spring Security en ajoute d'autres
+     * de son côté — {@code FACTOR_BEARER} pour dire que l'authentification s'est faite par jeton —
+     * qui ne sont pas des rôles de la mutuelle et n'ont rien à faire dans une ligne de journal.</p>
+     */
+    public Set<String> roles() {
+        return authentication()
+                .map(authentication -> authentication.getAuthorities().stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .filter(authority -> authority.startsWith(ROLE_PREFIX))
+                        .map(authority -> authority.substring(ROLE_PREFIX.length()))
+                        .collect(Collectors.toCollection(LinkedHashSet::new)))
+                .map(roles -> (Set<String>) roles)
+                .orElseGet(Set::of);
     }
 
     /** Sujet du jeton : identifiant du membre, ou du poste pour une connexion du bureau. */

@@ -37,6 +37,9 @@ public class SortieService {
     private DataChangeNotifier notifier;
 
     @Autowired
+    private AuditService journal;
+
+    @Autowired
     private MembreRepository membreRepository;
 
     @Autowired
@@ -172,6 +175,8 @@ public class SortieService {
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.SORTIE, saved.getId(), aideParam.getMontant(), "aide");
         notifier.publish(DataChangeType.DISBURSEMENT_REQUESTED, membre.getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.SORTIE_DEMANDEE, "sortie", saved.getId(), membre.getId(), aideParam.getMontant());
 
         return saved;
     }
@@ -281,6 +286,8 @@ public class SortieService {
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.SORTIE, saved.getId(), montant, "pret");
         notifier.publish(DataChangeType.DISBURSEMENT_REQUESTED, membre.getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.SORTIE_DEMANDEE, "sortie", saved.getId(), membre.getId(), montant);
 
         return saved;
     }
@@ -323,6 +330,8 @@ public class SortieService {
         // qu'on ne peut pas constater ne sert qu'à ceux qui la contournent.
         recus.emettre(membre, TypeOperation.SORTIE, saved.getId(), montant, "retrait");
         notifier.publish(DataChangeType.DISBURSEMENT_REQUESTED, membre.getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.SORTIE_DEMANDEE, "sortie", saved.getId(), membre.getId(), montant);
 
         return saved;
     }
@@ -337,6 +346,8 @@ public class SortieService {
             throw new BusinessException(ErrorCode.INVALID_STATUS, "status", sortie.getStatut());
         }
 
+        // Retenu avant la modification : le journal doit dire d'ou l'on vient (tache T13).
+        String statutAvant = sortie.getStatut().name();
         sortie.setStatut(StatutSortie.en_attente_tresorier);
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - VALIDATION SG] La demande d'aide {} a été acceptée par le SG. Statut actuel: {}",
@@ -345,6 +356,10 @@ public class SortieService {
         // celui de la sortie, et non celui qui valide.
         notifier.publish(DataChangeType.DISBURSEMENT_VALIDATED,
                 sortie.getMembre() == null ? null : sortie.getMembre().getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.SORTIE_ACCEPTEE_PAR_SG, "sortie", saved.getId(),
+                sortie.getMembre() == null ? null : sortie.getMembre().getId(),
+                sortie.getMontant(), statutAvant, saved.getStatut().name());
         return saved;
     }
 
@@ -358,6 +373,8 @@ public class SortieService {
             throw new BusinessException(ErrorCode.INVALID_STATUS, "status", sortie.getStatut());
         }
 
+        // Retenu avant la modification : le journal doit dire d'ou l'on vient (tache T13).
+        String statutAvant = sortie.getStatut().name();
         sortie.setStatut(StatutSortie.refuse_par_sg_refuse_par_tr);
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - REFUS SG] La demande d'aide {} a été refusée par le SG. Statut actuel: {}",
@@ -366,6 +383,10 @@ public class SortieService {
         // celui de la sortie, et non celui qui valide.
         notifier.publish(DataChangeType.DISBURSEMENT_REFUSED,
                 sortie.getMembre() == null ? null : sortie.getMembre().getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.SORTIE_REFUSEE_PAR_SG, "sortie", saved.getId(),
+                sortie.getMembre() == null ? null : sortie.getMembre().getId(),
+                sortie.getMontant(), statutAvant, saved.getStatut().name());
         return saved;
     }
 
@@ -379,6 +400,8 @@ public class SortieService {
             throw new BusinessException(ErrorCode.INVALID_STATUS, "status", sortie.getStatut());
         }
 
+        // Retenu avant la modification : le journal doit dire d'ou l'on vient (tache T13).
+        String statutAvant = sortie.getStatut().name();
         sortie.setStatut(StatutSortie.accepte_par_sg_accepte_par_tr);
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - VALIDATION TRÉSO] La sortie {} a été acceptée par le Trésorier. Statut actuel: {}",
@@ -393,6 +416,10 @@ public class SortieService {
         // celui de la sortie, et non celui qui valide.
         notifier.publish(DataChangeType.DISBURSEMENT_VALIDATED,
                 sortie.getMembre() == null ? null : sortie.getMembre().getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.SORTIE_ACCEPTEE_PAR_TRESORIER, "sortie", saved.getId(),
+                sortie.getMembre() == null ? null : sortie.getMembre().getId(),
+                sortie.getMontant(), statutAvant, saved.getStatut().name());
         return saved;
     }
 
@@ -406,6 +433,8 @@ public class SortieService {
             throw new BusinessException(ErrorCode.INVALID_STATUS, "status", sortie.getStatut());
         }
 
+        // Retenu avant la modification : le journal doit dire d'ou l'on vient (tache T13).
+        String statutAvant = sortie.getStatut().name();
         sortie.setStatut(StatutSortie.accepte_par_sg_refuse_par_tr);
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - REFUS TRÉSO] La sortie {} a été refusée par le Trésorier. Statut actuel: {}",
@@ -414,6 +443,10 @@ public class SortieService {
         // celui de la sortie, et non celui qui valide.
         notifier.publish(DataChangeType.DISBURSEMENT_REFUSED,
                 sortie.getMembre() == null ? null : sortie.getMembre().getId(), saved.getId());
+        // Journal des operations (tache T13) : qui a fait quoi, dans la transaction de l'operation.
+        journal.record(ActionJournal.SORTIE_REFUSEE_PAR_TRESORIER, "sortie", saved.getId(),
+                sortie.getMembre() == null ? null : sortie.getMembre().getId(),
+                sortie.getMontant(), statutAvant, saved.getStatut().name());
         return saved;
     }
 

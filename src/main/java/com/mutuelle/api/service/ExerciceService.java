@@ -3,6 +3,7 @@ package com.mutuelle.api.service;
 import com.mutuelle.api.dto.ExerciceCreationResponse;
 import com.mutuelle.api.dto.ReplenishmentShares;
 import com.mutuelle.api.entity.Exercice;
+import com.mutuelle.api.entity.ActionJournal;
 import com.mutuelle.api.error.BusinessException;
 import com.mutuelle.api.error.ErrorCode;
 import com.mutuelle.api.entity.ParametresGeneraux;
@@ -28,6 +29,9 @@ public class ExerciceService {
 
     @Autowired
     private ExerciceRepository exerciceRepository;
+
+    @Autowired
+    private AuditService journal;
 
     @Autowired
     private MembreRepository membreRepository;
@@ -151,6 +155,9 @@ public class ExerciceService {
                 montantRenflouementInscription, membresActifs, partInscription,
                 montantRenflouementSolidarite, cibleSolidarite, soldeCaisseSolidarite, membresActifs, partSolidarite);
 
+        // Journal des operations (tache T13) : l'ouverture d'un exercice engage tout le monde.
+        journal.record(ActionJournal.EXERCICE_OUVERT, "exercice", saved.getId(), null);
+
         return ExerciceCreationResponse.builder()
                 .exercice(saved)
                 .partSolidarite(partSolidarite)
@@ -174,6 +181,7 @@ public class ExerciceService {
         Exercice saved = exerciceRepository.save(active);
 
         log.info("[EXERCICE] Exercice clôturé (ID: {})", saved.getId());
+        journal.record(ActionJournal.EXERCICE_CLOTURE, "exercice", saved.getId(), null);
 
         return saved;
     }

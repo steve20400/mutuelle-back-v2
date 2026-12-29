@@ -2,6 +2,7 @@ package com.mutuelle.api.service;
 
 import com.mutuelle.api.config.AppProperties;
 import com.mutuelle.api.config.Routes;
+import com.mutuelle.api.entity.ActionJournal;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.entity.RecuOperation;
 import com.mutuelle.api.entity.Remboursement;
@@ -86,13 +87,14 @@ public class OperationReceiptService {
     private final MailService mails;
     private final Messages messages;
     private final NotificationEvents evenements;
+    private final AuditService journal;
     private final AppProperties properties;
 
     public OperationReceiptService(RecuOperationRepository recus, MembreRepository membres,
                                    VersementRepository versements, SortieRepository sorties,
                                    RemboursementRepository remboursements, MailService mails,
                                    Messages messages, NotificationEvents evenements,
-                                   AppProperties properties) {
+                                   AuditService journal, AppProperties properties) {
         this.recus = recus;
         this.membres = membres;
         this.versements = versements;
@@ -101,6 +103,7 @@ public class OperationReceiptService {
         this.mails = mails;
         this.messages = messages;
         this.evenements = evenements;
+        this.journal = journal;
         this.properties = properties;
     }
 
@@ -181,6 +184,8 @@ public class OperationReceiptService {
             log.warn("[RECU] Operation {} {} annulee par son titulaire {}",
                     recu.getTypeOperation(), recu.getOperationId(), recu.getMembre().getId());
             evenements.operationContestee(recu.getMembre(), recu.getMontant(), false);
+            journal.record(ActionJournal.OPERATION_CONTESTEE, recu.getTypeOperation().name().toLowerCase(),
+                    recu.getOperationId(), recu.getMembre().getId(), recu.getMontant());
             return Resultat.ANNULEE;
         }
 
@@ -188,6 +193,10 @@ public class OperationReceiptService {
         log.warn("[RECU] Operation {} {} contestee APRES execution : compte {} bloque",
                 recu.getTypeOperation(), recu.getOperationId(), recu.getMembre().getId());
         evenements.operationContestee(recu.getMembre(), recu.getMontant(), true);
+        journal.record(ActionJournal.OPERATION_CONTESTEE, recu.getTypeOperation().name().toLowerCase(),
+                recu.getOperationId(), recu.getMembre().getId(), recu.getMontant());
+        journal.record(ActionJournal.COMPTE_BLOQUE, "membre", recu.getMembre().getId(),
+                recu.getMembre().getId());
         return Resultat.COMPTE_BLOQUE;
     }
 

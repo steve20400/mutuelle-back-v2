@@ -58,6 +58,16 @@ public final class Routes {
     public static final String AID_SETTINGS = API + "/aides-parametres";
     public static final String POSITIONS = API + "/postes";
 
+    /**
+     * Journal des opérations (tâche T13), lu par le président et le commissaire aux comptes.
+     *
+     * <p>En français comme les autres adresses qui désignent une notion de la mutuelle — le
+     * document des tâches l'écrivait {@code /api/audit-log}, mais {@code /api/membres},
+     * {@code /api/versements} et {@code /api/exercices} sont en français, et le journal est une
+     * notion du même ordre, que le président consulte.</p>
+     */
+    public static final String JOURNAL = API + "/journal";
+
     // -------------------------------------------------------------------------
     // 7. Temps réel et outils de démonstration
     // -------------------------------------------------------------------------

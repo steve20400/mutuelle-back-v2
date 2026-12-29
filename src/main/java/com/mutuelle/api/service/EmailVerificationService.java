@@ -1,5 +1,6 @@
 package com.mutuelle.api.service;
 
+import com.mutuelle.api.entity.ActionSecurite;
 import com.mutuelle.api.entity.CodeUsageUnique;
 import com.mutuelle.api.entity.Membre;
 import com.mutuelle.api.entity.TypeCompte;
@@ -38,13 +39,16 @@ public class EmailVerificationService {
     private final OneTimeCodeService codes;
     private final MailService mails;
     private final CurrentAccount currentAccount;
+    private final AuditService journal;
 
     public EmailVerificationService(MembreRepository membres, OneTimeCodeService codes,
-                                    MailService mails, CurrentAccount currentAccount) {
+                                    MailService mails, CurrentAccount currentAccount,
+                                    AuditService journal) {
         this.membres = membres;
         this.codes = codes;
         this.mails = mails;
         this.currentAccount = currentAccount;
+        this.journal = journal;
     }
 
     /** Engendre un code, l'enregistre haché, et l'envoie à l'adresse du compte connecté. */
@@ -81,6 +85,8 @@ public class EmailVerificationService {
         membre.setDateVerificationCourriel(LocalDateTime.now());
         membres.save(membre);
         log.info("[COURRIEL] Adresse verifiee pour le membre {}", membre.getId());
+        // Journal de securite, visible du seul titulaire (tache T13).
+        journal.recordSecurity(TypeCompte.MEMBRE, membre.getId(), ActionSecurite.COURRIEL_CONFIRME);
     }
 
     private Membre membreCourant() {
