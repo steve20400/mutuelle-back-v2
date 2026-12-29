@@ -68,6 +68,9 @@ public final class Routes {
      */
     public static final String JOURNAL = API + "/journal";
 
+    /** Assistant qui guide dans l'application (tâche T14). */
+    public static final String ASSISTANT = API + "/assistant";
+
     // -------------------------------------------------------------------------
     // 7. Temps réel et outils de démonstration
     // -------------------------------------------------------------------------
