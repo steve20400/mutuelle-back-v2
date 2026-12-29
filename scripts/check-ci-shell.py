@@ -11,11 +11,33 @@ Usage : python3 scripts/check-ci-shell.py [chemin du workflow]
 """
 
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 import yaml
+
+
+def fragments_de_journal(workflow_texte: str) -> list[str]:
+    """Signale un texte cherche dans un journal qui ne s'y trouvera jamais.
+
+    Les verifications s'assurent qu'un courriel est bien parti en cherchant son objet dans les
+    journaux du serveur. Si le fragment cherche a perdu ses accents en route — « operation » au
+    lieu de « operation » accentue — il ne sera jamais trouve, et la verification echoue en
+    accusant le code alors que c'est elle qui a tort. C'est arrive deux fois.
+    """
+    textes = pathlib.Path("src/main/resources/i18n/messages.properties").read_text(encoding="utf-8")
+    sans_accents = "".join(c for c in unicodedata.normalize("NFD", textes)
+                           if unicodedata.category(c) != "Mn")
+    fautes = []
+    for m in re.finditer(r"grep -c[FE]? '([^']{8,})' \w+\.log", workflow_texte):
+        fragment = m.group(1)
+        if fragment not in textes and fragment in sans_accents:
+            fautes.append(f"  « {fragment} » ne se trouve dans les textes qu'une fois les accents "
+                          f"retires : cherche tel quel, il ne sera jamais trouve")
+    return fautes
 
 
 def main() -> int:
@@ -47,7 +69,13 @@ def main() -> int:
         print(f"Faute de syntaxe shell dans {len(fautes)} etape(s) de {chemin} :", file=sys.stderr)
         print("\n".join(fautes), file=sys.stderr)
         return 1
-    print(f"{verifies} scripts shell du workflow : syntaxe correcte")
+    accents = fragments_de_journal(chemin.read_text(encoding="utf-8"))
+    if accents:
+        print("Texte cherche dans un journal, introuvable a cause des accents :", file=sys.stderr)
+        print("\n".join(accents), file=sys.stderr)
+        return 1
+
+    print(f"{verifies} scripts shell du workflow : syntaxe correcte, fragments de journal coherents")
     return 0
 
 

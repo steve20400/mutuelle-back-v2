@@ -868,6 +868,78 @@ jobs:
             "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t15" \
                $API/api/sorties/$sortie_validee/annuler | jq -r '.code // empty')"
 
+          # --- Tache T18 : inscription par lien envoye par courriel ---
+          INVIT=$API/api/membres/invitations
+          check "invitations : rien sans jeton" 401 "$(http_status -X POST -H 'Content-Type: application/json' \
+            -d '{"courriels":["x@ci.test"]}' $INVIT)"
+          check "invitations : un membre ne peut pas inviter" 403 \
+            "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d '{"courriels":["x@ci.test"]}' $INVIT)"
+          # Reserve au secretaire general : c'est lui qui tient la liste des membres.
+          check "invitations : le tresorier ne peut pas inviter" 403 \
+            "$(http_status -X POST -H "Authorization: Bearer $tresor" -H 'Content-Type: application/json' \
+               -d '{"courriels":["x@ci.test"]}' $INVIT)"
+          envoi=$(curl -s -X POST -H "Authorization: Bearer $sg_token" -H 'Content-Type: application/json' \
+            -d '{"courriels":["nouvelle.recrue@mutuelle.test","fumee@ci.test"]}' $INVIT)
+          check "invitations : adresse nouvelle invitee" invitee \
+            "$(echo "$envoi" | jq -r '.adresses["nouvelle.recrue@mutuelle.test"]')"
+          # Une adresse deja membre est ignoree, et le secretaire general doit le savoir.
+          check "invitations : adresse deja membre signalee" deja_membre \
+            "$(echo "$envoi" | jq -r '.adresses["fumee@ci.test"]')"
+          check "invitations : courriel compose" true \
+            "$(grep -cF 'Votre inscription' security.log | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          check "invitations : la liste montre l'envoi" true \
+            "$(curl -s -H "Authorization: Bearer $sg_token" "$INVIT?statut=ENVOYEE" \
+               | jq -r '[.invitations[] | select(.courriel == "nouvelle.recrue@mutuelle.test")] | length > 0')"
+          # Le jeton du lien n'est jamais renvoye par l'API : il n'existe que dans le courriel.
+          check "invitations : le jeton n'est pas renvoye" true \
+            "$(curl -s -H "Authorization: Bearer $sg_token" "$INVIT?statut=ENVOYEE" | grep -c 'empreinte' | sed 's/^0$/true/;s/^[1-9].*/false/')"
+
+          # La page d'inscription, ouverte sans aucun jeton de connexion.
+          check "inscription : lien inconnu, page servie" 200 "$(http_status $API/inscription/jeton-inconnu)"
+          check "inscription : aucun formulaire sur un lien inconnu" false \
+            "$(curl -s $API/inscription/jeton-inconnu | grep -c '<form' | sed 's/^0$/false/;s/^[1-9].*/true/')"
+
+          # Parcours complet : on pose une invitation d'essai en base, avec un jeton connu.
+          jeton_i="jeton-d-invitation-de-l-integration-continue"
+          emp_i=$(printf %s "$jeton_i" | sha256sum | cut -d' ' -f1)
+          sql13 "UPDATE invitations_inscription SET empreinte = '$emp_i'
+                 WHERE courriel = 'nouvelle.recrue@mutuelle.test'" > /dev/null
+          page_i=$(curl -s $API/inscription/$jeton_i)
+          check "inscription : le formulaire s'affiche" true \
+            "$(echo "$page_i" | grep -c '<form' | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          # L'adresse est montree mais non modifiable : la rendre modifiable permettrait
+          # d'inscrire quelqu'un d'autre avec une invitation recue par erreur.
+          check "inscription : l'adresse est en lecture seule" true \
+            "$(echo "$page_i" | grep -c 'readonly' | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          check "inscription : la fiche est enregistree" 200 \
+            "$(http_status -X POST --data-urlencode 'nom=Ndongo' --data-urlencode 'prenom=Alice' \
+               --data-urlencode 'telephone=699111222' $API/inscription/$jeton_i)"
+          check "inscription : statut passe a REMPLIE" REMPLIE \
+            "$(sql13 "SELECT statut FROM invitations_inscription WHERE courriel = 'nouvelle.recrue@mutuelle.test'")"
+          check "inscription : le secretaire general est prevenu" true \
+            "$(curl -s -H "Authorization: Bearer $sg_token" "$API/api/notifications?taille=50" \
+               | jq -r '[.notifications[] | select(.type == "INSCRIPTION_A_VALIDER")] | length > 0')"
+
+          invit_id=$(sql13 "SELECT id FROM invitations_inscription WHERE courriel = 'nouvelle.recrue@mutuelle.test'")
+          check "inscription : refus sans motif impossible" VALIDATION_FAILED \
+            "$(curl -s -X POST -H "Authorization: Bearer $sg_token" -H 'Content-Type: application/json' -d '{}' \
+               $INVIT/$invit_id/refuser | jq -r '.code // empty')"
+          valide=$(curl -s -X POST -H "Authorization: Bearer $sg_token" $INVIT/$invit_id/valider)
+          check "inscription : validee par le secretaire general" true \
+            "$(echo "$valide" | jq -r '(.membreId | length) > 0')"
+          nouveau_membre=$(echo "$valide" | jq -r '.membreId')
+          check "inscription : le membre est cree avec ce qu'il a saisi" Ndongo \
+            "$(curl -s -H "Authorization: Bearer $sg_token" $API/api/membres/$nouveau_membre | jq -r '.nom')"
+          check "inscription : valider deux fois refuse" INVALID_STATUS \
+            "$(curl -s -X POST -H "Authorization: Bearer $sg_token" $INVIT/$invit_id/valider | jq -r '.code // empty')"
+          # Le lien ne sert plus une fois la fiche validee.
+          check "inscription : le lien ne sert plus apres validation" false \
+            "$(curl -s $API/inscription/$jeton_i | grep -c '<form' | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          check "inscription : l'action figure au journal" INVITATION_VALIDEE \
+            "$(curl -s -H "Authorization: Bearer $president" "$JOURNAL?taille=200" \
+               | jq -r "[.lignes[] | select(.cibleId == \"$invit_id\" and .action == \"INVITATION_VALIDEE\")][0].action // empty")"
+
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }
 

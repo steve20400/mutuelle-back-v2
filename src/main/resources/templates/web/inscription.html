@@ -1,0 +1,63 @@
+<!--/*
+  Formulaire d'inscription, ouvert depuis le lien recu par courriel (tache T18).
+
+  Deux etats dans un seul modele : le formulaire, et le message de fin (merci, ou lien
+  inutilisable). Sans dependance, comme les autres pages du serveur : elle s'ouvre souvent
+  sur un telephone, parfois sur un reseau lent, et chez quelqu'un qui n'a pas encore
+  l'application.
+
+  Tous les textes arrivent en variables, composes par la classe Messages.
+*/-->
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${langue}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title th:text="${titre}">Mutuelle ENSPY</title>
+  <style>
+    body { margin:0; background:#f3f4f6; font-family:system-ui,-apple-system,Arial,sans-serif;
+           display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px; }
+    .carte { background:#fff; border-radius:12px; max-width:520px; width:100%; overflow:hidden;
+             box-shadow:0 1px 3px rgba(0,0,0,.1); }
+    .bandeau { background:#0D1F3C; color:#fff; padding:18px 24px; font-weight:bold; font-size:17px; }
+    .corps { padding:24px; }
+    h1 { margin:0 0 14px; font-size:20px; color:#111827; }
+    p { margin:0 0 16px; font-size:15px; color:#374151; line-height:1.5; }
+    label { display:block; font-size:14px; color:#374151; margin:0 0 6px; }
+    input { width:100%; box-sizing:border-box; padding:12px; margin:0 0 16px; font-size:16px;
+            border:1px solid #d1d5db; border-radius:8px; }
+    input[readonly] { background:#f3f4f6; color:#6b7280; }
+    button { width:100%; padding:14px; background:#0D1F3C; color:#fff; border:0; border-radius:8px;
+             font-size:16px; font-weight:bold; cursor:pointer; }
+    .pied { padding:14px 24px; background:#f9fafb; border-top:1px solid #e5e7eb;
+            font-size:12px; color:#6b7280; }
+  </style>
+</head>
+<body>
+  <div class="carte">
+    <div class="bandeau">Mutuelle ENSPY</div>
+    <div class="corps">
+      <h1 th:text="${titre}">Titre</h1>
+      <p th:text="${texte}">Texte</p>
+
+      <form th:if="${formulaire}" th:action="${action}" method="post">
+        <label th:text="${libelleCourriel}" for="courriel">Votre adresse</label>
+        <input id="courriel" type="email" th:value="${courriel}" readonly>
+
+        <label th:text="${libelleNom}" for="nom">Nom</label>
+        <input id="nom" name="nom" type="text" th:value="${nom}" required maxlength="100" autocomplete="family-name">
+
+        <label th:text="${libellePrenom}" for="prenom">Prenom</label>
+        <input id="prenom" name="prenom" type="text" th:value="${prenom}" maxlength="100" autocomplete="given-name">
+
+        <label th:text="${libelleTelephone}" for="telephone">Telephone</label>
+        <input id="telephone" name="telephone" type="tel" th:value="${telephone}" required
+               pattern="[0-9+ ]{8,20}" autocomplete="tel">
+
+        <button type="submit" th:text="${bouton}">Envoyer</button>
+      </form>
+    </div>
+    <p class="pied" th:text="${pied}">Pied de page</p>
+  </div>
+</body>
+</html>

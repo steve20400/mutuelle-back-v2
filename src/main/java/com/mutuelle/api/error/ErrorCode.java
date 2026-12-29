@@ -167,6 +167,14 @@ public enum ErrorCode {
      * Le membre passe par le secrétaire général, qui lui donne un mot de passe provisoire.
      */
     EMAIL_NOT_VERIFIED(HttpStatus.CONFLICT),
+
+    // --- Inscription par lien (tâche T18) ------------------------------------
+    /** Plus d'adresses invitées en une fois que la limite ; la limite est dans {@code params}. */
+    TOO_MANY_INVITATIONS(HttpStatus.BAD_REQUEST),
+    /** Le lien d'invitation est inconnu, périmé, ou la fiche a déjà été traitée. */
+    INVITATION_NOT_USABLE(HttpStatus.CONFLICT),
+    /** Aucune invitation sous cet identifiant. */
+    INVITATION_NOT_FOUND(HttpStatus.NOT_FOUND),
     POSITION_VACANT(HttpStatus.NOT_FOUND),
     /** Adresse inconnue : renvoyée dans la même forme que le reste, et non en page HTML. */
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND),

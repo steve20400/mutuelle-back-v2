@@ -103,6 +103,16 @@ public class NotificationEvents {
         }
     }
 
+    /**
+     * Une personne invitée a rempli sa fiche d'inscription (tâche T18) : le secrétaire général
+     * doit se prononcer. Lui seul est prévenu — c'est lui qui valide.
+     */
+    public void inscriptionAValider(String nomDeLInvite) {
+        postes.findByIntitule(IntitulePoste.SECRETAIRE_GENERAL).ifPresent(poste ->
+                notifications.notifyPoste(poste, TypeNotification.INSCRIPTION_A_VALIDER,
+                        Map.of("personne", nomDeLInvite == null ? "" : nomDeLInvite)));
+    }
+
     private static String nomDe(Membre membre) {
         if (membre == null) {
             return "";

@@ -1,0 +1,38 @@
+<!--/*
+  Invitation a s'inscrire a la mutuelle (tache T18).
+
+  Le seul courriel adresse a quelqu'un qui n'est pas encore membre : il ne peut donc pas
+  s'appuyer sur un prenom ni sur une langue enregistree. Il est en francais, et son
+  « Bonjour » est general.
+
+  Meme mise en page que les autres courriels, avec un bouton au lieu d'une case de code.
+*/-->
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${langue}">
+<head><meta charset="utf-8"><title th:text="${titre}">Mutuelle ENSPY</title></head>
+<body style="margin:0;padding:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:8px;overflow:hidden;">
+        <tr><td style="background:#0D1F3C;padding:20px 24px;">
+          <span style="color:#ffffff;font-size:18px;font-weight:bold;">Mutuelle ENSPY</span>
+        </td></tr>
+        <tr><td style="padding:24px;">
+          <h1 th:text="${titre}" style="margin:0 0 16px;font-size:20px;color:#111827;">Titre</h1>
+          <p th:text="${bonjour}" style="margin:0 0 12px;font-size:15px;color:#374151;">Bonjour</p>
+          <p th:text="${explication}" style="margin:0 0 20px;font-size:15px;color:#374151;">Explication</p>
+          <p style="margin:0 0 16px;text-align:center;">
+            <a th:href="${lien}" th:text="${bouton}"
+               style="display:inline-block;padding:14px 28px;background:#0D1F3C;color:#ffffff;font-size:16px;border-radius:6px;font-weight:bold;text-decoration:none;">Remplir ma fiche</a>
+          </p>
+          <p th:text="${duree}" style="margin:0 0 12px;font-size:14px;color:#6b7280;text-align:center;">Duree</p>
+          <p th:text="${pasVous}" style="margin:0;font-size:14px;color:#6b7280;">Si ce n'est pas vous</p>
+        </td></tr>
+        <tr><td style="padding:16px 24px;background:#f9fafb;border-top:1px solid #e5e7eb;">
+          <p th:text="${pied}" style="margin:0;font-size:12px;color:#6b7280;">Pied de page</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

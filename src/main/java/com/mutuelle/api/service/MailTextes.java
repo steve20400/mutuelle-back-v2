@@ -141,6 +141,31 @@ public final class MailTextes {
                 valeurs);
     }
 
+    /**
+     * Invitation à s'inscrire, envoyée par le secrétaire général (tâche T18).
+     *
+     * <p>Le seul courriel adressé à quelqu'un qui n'est pas membre, et qui ne peut donc pas avoir
+     * d'adresse confirmée : c'est précisément ce qu'on lui propose de devenir. Le garde-fou des
+     * destinataires autorisés reste la protection pendant les essais.</p>
+     *
+     * @param lien adresse complète du formulaire, jeton compris
+     */
+    public static boolean invitationInscription(MailService mails, String courriel, String lien, long jours) {
+        Map<String, Object> valeurs = new java.util.HashMap<>();
+        valeurs.put("lien", lien);
+        valeurs.put("jours", jours);
+        return mails.envoyer(courriel, "fr",
+                "invitation-inscription", "mail.invitation.objet",
+                Map.of("titre", "mail.invitation.titre",
+                        "bonjour", "mail.invitation.bonjour",
+                        "explication", "mail.invitation.explication",
+                        "bouton", "mail.invitation.bouton",
+                        "duree", "mail.invitation.duree",
+                        "pasVous", "mail.invitation.pasVous",
+                        "pied", PIED),
+                valeurs);
+    }
+
     private static Map<String, Object> valeursDuCode(Membre membre, String code) {
         return Map.of("prenom", prenomDe(membre),
                 "minutes", OneTimeCodeService.VALIDITE.toMinutes(),

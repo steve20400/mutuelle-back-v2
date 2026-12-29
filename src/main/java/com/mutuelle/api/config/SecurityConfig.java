@@ -72,9 +72,17 @@ public class SecurityConfig {
                 // deux méthodes sont ouvertes : l'affichage ne change rien, seule la
                 // confirmation agit.
                 .requestMatchers(Routes.NOT_ME + "/**").permitAll()
+                // Formulaire d'inscription (T18) : la personne invitee n'a pas encore de compte,
+                // c'est precisement ce qu'on lui propose. Le jeton du lien autorise, et le
+                // secretaire general valide ensuite — un lien transfere ne suffit donc pas a
+                // entrer dans la mutuelle.
+                .requestMatchers(Routes.INSCRIPTION + "/**").permitAll()
 
                 // Membres : création par le secrétaire général, liste pour le bureau,
                 // fiche et données personnelles pour le membre lui-même ou le bureau.
+                // Inviter a s'inscrire et se prononcer sur les fiches : secretaire general (T18).
+                // Declare AVANT la regle de « /{membreId}/** », qui laisserait passer tout le bureau.
+                .requestMatchers(Routes.MEMBERS + "/invitations", Routes.MEMBERS + "/invitations/**").hasRole(SG)
                 .requestMatchers(HttpMethod.POST, Routes.MEMBERS).hasRole(SG)
                 .requestMatchers(HttpMethod.GET, Routes.MEMBERS).hasAnyRole(BOARD)
                 .requestMatchers(HttpMethod.POST, Routes.MEMBERS + "/{membreId}/modifier-mot-de-passe").access(ownerOr())

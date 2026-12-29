@@ -94,4 +94,11 @@ public final class Routes {
      * titulaire n'est pas forcément connecté. C'est le jeton du lien qui autorise.
      */
     public static final String NOT_ME = "/pas-moi";
+
+    /**
+     * Formulaire d'inscription, ouvert depuis le lien envoyé par le secrétaire général (T18).
+     * Hors de {@code /api} et sans jeton de connexion, pour une raison simple : la personne
+     * invitée n'a pas encore de compte, c'est précisément ce qu'on lui propose.
+     */
+    public static final String INSCRIPTION = "/inscription";
 }
