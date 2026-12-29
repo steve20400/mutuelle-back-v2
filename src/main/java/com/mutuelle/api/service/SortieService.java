@@ -138,7 +138,7 @@ public class SortieService {
     }
 
     @Transactional
-    public Sortie demanderAide(String membreId, String typeAide) {
+    public Sortie demanderAide(String membreId, String typeAide, ChoixDePaiement choix) {
         currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         EligibilityResponse eligibility = verifierEligibiliteAide(membreId);
@@ -166,6 +166,10 @@ public class SortieService {
                 .raison("aide_" + typeAide)
                 .statut(StatutSortie.en_attente_secretaire_general)
                 .build();
+        // Le moyen de paiement choisi, enregistre avec l'operation (tache T19) : le jour ou
+        // une somme manque, il faut pouvoir dire par ou l'argent devait passer.
+        choix.appliquerA(sortie);
+
 
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - CRÉATION] Nouvelle demande d'aide créée pour le membre {} (type: {}, montant: {}). Statut initial: {}",
@@ -240,7 +244,7 @@ public class SortieService {
     }
 
     @Transactional
-    public Sortie demanderPret(String membreId, BigDecimal montant) {
+    public Sortie demanderPret(String membreId, BigDecimal montant, ChoixDePaiement choix) {
         currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         EligibilityResponse eligibility = verifierEligibilitePret(membreId);
@@ -277,6 +281,10 @@ public class SortieService {
                 .raison("pret")
                 .statut(StatutSortie.en_attente_secretaire_general)
                 .build();
+        // Le moyen de paiement choisi, enregistre avec l'operation (tache T19) : le jour ou
+        // une somme manque, il faut pouvoir dire par ou l'argent devait passer.
+        choix.appliquerA(sortie);
+
 
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - CRÉATION PRÊT] Nouvelle demande de prêt créée pour le membre {} (montant: {}). Statut initial: {}",
@@ -293,7 +301,7 @@ public class SortieService {
     }
 
     @Transactional
-    public Sortie demanderRetrait(String membreId, BigDecimal montant) {
+    public Sortie demanderRetrait(String membreId, BigDecimal montant, ChoixDePaiement choix) {
         currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
@@ -321,6 +329,10 @@ public class SortieService {
                 .raison("retrait")
                 .statut(StatutSortie.en_attente_secretaire_general)
                 .build();
+        // Le moyen de paiement choisi, enregistre avec l'operation (tache T19) : le jour ou
+        // une somme manque, il faut pouvoir dire par ou l'argent devait passer.
+        choix.appliquerA(sortie);
+
 
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - CRÉATION RETRAIT] Nouvelle demande de retrait créée pour le membre {} (montant: {}). Statut initial: {}",

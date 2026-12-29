@@ -160,7 +160,7 @@ class ApiApplicationTests {
 
         // Tenter de payer 40000 au lieu de 50000 doit lancer une exception
         assertThrows(IllegalArgumentException.class, () -> {
-            versementService.demanderInscription(membre.getId(), new BigDecimal("40000.00"));
+            versementService.demanderInscription(membre.getId(), new BigDecimal("40000.00"), ChoixDePaiement.NON_PRECISE);
         });
     }
 
@@ -177,7 +177,7 @@ class ApiApplicationTests {
         Membre membre = membreService.enregistrerMembre(request);
         ouvrirExercicePourTests();
 
-        Versement versement = versementService.demanderInscription(membre.getId(), new BigDecimal("750000.00"));
+        Versement versement = versementService.demanderInscription(membre.getId(), new BigDecimal("750000.00"), ChoixDePaiement.NON_PRECISE);
 
         assertNotNull(versement.getId());
         assertEquals(StatutVersement.en_attente, versement.getStatut());
@@ -199,7 +199,7 @@ class ApiApplicationTests {
         Membre membre = membreService.enregistrerMembre(request);
         ouvrirExercicePourTests();
 
-        Versement versement = versementService.demanderInscription(membre.getId(), new BigDecimal("750000.00"));
+        Versement versement = versementService.demanderInscription(membre.getId(), new BigDecimal("750000.00"), ChoixDePaiement.NON_PRECISE);
 
         // Vérifier les versements en attente
         List<Versement> enAttente = versementService.obtenirVersementsEnAttente();
@@ -232,7 +232,7 @@ class ApiApplicationTests {
         Membre membre = membreService.enregistrerMembre(request);
         ouvrirExercicePourTests();
 
-        Versement versement = versementService.demanderInscription(membre.getId(), new BigDecimal("750000.00"));
+        Versement versement = versementService.demanderInscription(membre.getId(), new BigDecimal("750000.00"), ChoixDePaiement.NON_PRECISE);
 
         // Refuser le versement. Le motif est obligatoire depuis la tache T15 : un refus sans
         // explication obligeait le membre a aller demander pourquoi.
@@ -272,16 +272,16 @@ class ApiApplicationTests {
 
         // Tenter de demander un versement supérieur à sa dette
         assertThrows(IllegalArgumentException.class, () -> {
-            versementService.demanderSolidarite(membreId, new BigDecimal("160000.00"));
+            versementService.demanderSolidarite(membreId, new BigDecimal("160000.00"), ChoixDePaiement.NON_PRECISE);
         });
 
         // Tenter de demander un versement négatif
         assertThrows(IllegalArgumentException.class, () -> {
-            versementService.demanderSolidarite(membreId, new BigDecimal("-50.00"));
+            versementService.demanderSolidarite(membreId, new BigDecimal("-50.00"), ChoixDePaiement.NON_PRECISE);
         });
 
         // Demander un montant valide inférieur au requis (ex: 50000.00)
-        Versement versement = versementService.demanderSolidarite(membreId, new BigDecimal("50000.00"));
+        Versement versement = versementService.demanderSolidarite(membreId, new BigDecimal("50000.00"), ChoixDePaiement.NON_PRECISE);
         assertNotNull(versement.getId());
         assertEquals(StatutVersement.en_attente, versement.getStatut());
         assertEquals(RaisonVersement.solidarite, versement.getRaison());
@@ -302,7 +302,7 @@ class ApiApplicationTests {
         ouvrirExercicePourTests();
 
         // Demander un premier paiement partiel de solidarité
-        Versement v1 = versementService.demanderSolidarite(membre.getId(), new BigDecimal("50000.00"));
+        Versement v1 = versementService.demanderSolidarite(membre.getId(), new BigDecimal("50000.00"), ChoixDePaiement.NON_PRECISE);
         versementService.accepterVersement(v1.getId());
 
         // Vérifier dette et caisse
@@ -314,7 +314,7 @@ class ApiApplicationTests {
         assertEquals(0, params1.getCaisseSolidarites().compareTo(new BigDecimal("50000.00")));
 
         // Payer le reste (100000.00)
-        Versement v2 = versementService.demanderSolidarite(membre.getId(), new BigDecimal("100000.00"));
+        Versement v2 = versementService.demanderSolidarite(membre.getId(), new BigDecimal("100000.00"), ChoixDePaiement.NON_PRECISE);
         versementService.accepterVersement(v2.getId());
 
         // Vérifier dette à 0 et statut payé à true
@@ -344,14 +344,14 @@ class ApiApplicationTests {
 
         // Tenter de demander une épargne négative ou nulle
         assertThrows(IllegalArgumentException.class, () -> {
-            versementService.demanderEpargne(membre.getId(), BigDecimal.ZERO);
+            versementService.demanderEpargne(membre.getId(), BigDecimal.ZERO, ChoixDePaiement.NON_PRECISE);
         });
         assertThrows(IllegalArgumentException.class, () -> {
-            versementService.demanderEpargne(membre.getId(), new BigDecimal("-100.00"));
+            versementService.demanderEpargne(membre.getId(), new BigDecimal("-100.00"), ChoixDePaiement.NON_PRECISE);
         });
 
         // Demander une épargne valide de 25000.00
-        Versement versement = versementService.demanderEpargne(membre.getId(), new BigDecimal("25000.00"));
+        Versement versement = versementService.demanderEpargne(membre.getId(), new BigDecimal("25000.00"), ChoixDePaiement.NON_PRECISE);
         assertNotNull(versement.getId());
         assertEquals(StatutVersement.en_attente, versement.getStatut());
         assertEquals(RaisonVersement.epargne, versement.getRaison());
@@ -420,7 +420,7 @@ class ApiApplicationTests {
 
         // Tenter de demander une aide -> doit être rejeté
         assertThrows(IllegalStateException.class, () -> {
-            sortieService.demanderAide(membre.getId(), "maladie");
+            sortieService.demanderAide(membre.getId(), "maladie", ChoixDePaiement.NON_PRECISE);
         });
 
         // 2. Rendre le membre éligible (payer inscription et solidarité)
@@ -436,7 +436,7 @@ class ApiApplicationTests {
         // 3. Tenter de demander avec caisse vide -> doit être rejeté car pas assez de
         // liquidités
         assertThrows(IllegalStateException.class, () -> {
-            sortieService.demanderAide(membre.getId(), "maladie");
+            sortieService.demanderAide(membre.getId(), "maladie", ChoixDePaiement.NON_PRECISE);
         });
 
         // 4. Augmenter les fonds de la caisse solidarité
@@ -445,7 +445,7 @@ class ApiApplicationTests {
         parametresGenerauxRepository.save(params);
 
         // 5. Demander l'aide maladie (100 000 FCFA)
-        Sortie sortie = sortieService.demanderAide(membre.getId(), "maladie");
+        Sortie sortie = sortieService.demanderAide(membre.getId(), "maladie", ChoixDePaiement.NON_PRECISE);
         assertNotNull(sortie.getId());
         assertEquals(new BigDecimal("100000.00"), sortie.getMontant());
         assertEquals(StatutSortie.en_attente_secretaire_general, sortie.getStatut());
@@ -510,7 +510,7 @@ class ApiApplicationTests {
 
         // Tenter de demander un prêt -> doit être rejeté
         assertThrows(IllegalStateException.class, () -> {
-            sortieService.demanderPret(membreAline.getId(), new BigDecimal("10000.00"));
+            sortieService.demanderPret(membreAline.getId(), new BigDecimal("10000.00"), ChoixDePaiement.NON_PRECISE);
         });
 
         // 2. Rendre le membre éligible (payer inscription, solidarité et dettes à zéro)
@@ -527,13 +527,13 @@ class ApiApplicationTests {
         // 3. Tenter de demander 60 000 FCFA -> doit être rejeté car max = 5 * epargne =
         // 50 000 FCFA
         assertThrows(IllegalStateException.class, () -> {
-            sortieService.demanderPret(membreAline.getId(), new BigDecimal("60000.00"));
+            sortieService.demanderPret(membreAline.getId(), new BigDecimal("60000.00"), ChoixDePaiement.NON_PRECISE);
         });
 
         // 4. Tenter de demander 40 000 FCFA avec caisse d'épargne vide -> doit être
         // rejeté
         assertThrows(IllegalStateException.class, () -> {
-            sortieService.demanderPret(membreAline.getId(), new BigDecimal("40000.00"));
+            sortieService.demanderPret(membreAline.getId(), new BigDecimal("40000.00"), ChoixDePaiement.NON_PRECISE);
         });
 
         // 5. Approvisionner la caisse d'épargnes
@@ -544,7 +544,7 @@ class ApiApplicationTests {
         parametresGenerauxRepository.save(params);
 
         // 6. Demander 40 000 FCFA (valide: < 50 000 et caisse = 100 000)
-        Sortie sortie = sortieService.demanderPret(membreAline.getId(), new BigDecimal("40000.00"));
+        Sortie sortie = sortieService.demanderPret(membreAline.getId(), new BigDecimal("40000.00"), ChoixDePaiement.NON_PRECISE);
         assertNotNull(sortie.getId());
         assertEquals(new BigDecimal("40000.00"), sortie.getMontant());
         assertEquals(StatutSortie.en_attente_secretaire_general, sortie.getStatut());
@@ -621,11 +621,11 @@ class ApiApplicationTests {
 
         // 2. Essayer de retirer 30 000 FCFA -> doit échouer (dépasse épargne de 20 000)
         assertThrows(IllegalStateException.class, () -> {
-            sortieService.demanderRetrait(membre.getId(), new BigDecimal("30000.00"));
+            sortieService.demanderRetrait(membre.getId(), new BigDecimal("30000.00"), ChoixDePaiement.NON_PRECISE);
         });
 
         // 3. Demander un retrait valide de 10 000 FCFA
-        Sortie sortie = sortieService.demanderRetrait(membre.getId(), new BigDecimal("10000.00"));
+        Sortie sortie = sortieService.demanderRetrait(membre.getId(), new BigDecimal("10000.00"), ChoixDePaiement.NON_PRECISE);
         assertNotNull(sortie.getId());
         assertEquals(new BigDecimal("10000.00"), sortie.getMontant());
         assertEquals("retrait", sortie.getRaison());
@@ -693,7 +693,7 @@ class ApiApplicationTests {
         parametresGenerauxRepository.save(params);
 
         // Demander un prêt
-        Sortie sortie = sortieService.demanderPret(membre.getId(), new BigDecimal("10000.00"));
+        Sortie sortie = sortieService.demanderPret(membre.getId(), new BigDecimal("10000.00"), ChoixDePaiement.NON_PRECISE);
         sortieService.accepterSg(sortie.getId());
         Sortie sortieTr = sortieService.accepterTr(sortie.getId());
         assertEquals(StatutSortie.accepte_par_sg_accepte_par_tr, sortieTr.getStatut());
@@ -712,7 +712,7 @@ class ApiApplicationTests {
         Pret pret = prets.get(0);
 
         // Demander un remboursement partiel
-        Remboursement remb1 = remboursementService.demanderRemboursement(pret.getId(), new BigDecimal("4000.00"));
+        Remboursement remb1 = remboursementService.demanderRemboursement(pret.getId(), new BigDecimal("4000.00"), ChoixDePaiement.NON_PRECISE);
         assertEquals("en_attente_tr", remb1.getStatut());
 
         // Valider le remboursement partiel
@@ -729,7 +729,7 @@ class ApiApplicationTests {
         assertNotNull(pretApresRemb1.getDateRemboursement());
 
         // Demander remboursement restant (6 000)
-        Remboursement remb2 = remboursementService.demanderRemboursement(pret.getId(), new BigDecimal("6000.00"));
+        Remboursement remb2 = remboursementService.demanderRemboursement(pret.getId(), new BigDecimal("6000.00"), ChoixDePaiement.NON_PRECISE);
         remboursementService.validerRemboursement(remb2.getId());
 
         // Vérifier dette membre (6 000 - 6 000 = 0)
@@ -764,7 +764,7 @@ class ApiApplicationTests {
         membreRepository.save(membre);
 
         assertThrows(IllegalStateException.class, () -> {
-            versementService.demanderEpargne(membre.getId(), new BigDecimal("5000.00"));
+            versementService.demanderEpargne(membre.getId(), new BigDecimal("5000.00"), ChoixDePaiement.NON_PRECISE);
         });
 
         // 2. Ouvrir un nouvel exercice
@@ -807,7 +807,7 @@ class ApiApplicationTests {
         parametresGenerauxRepository.save(params);
 
         // Emprunt (finalisé à la validation TR, sans confirmation membre)
-        Sortie sortie = sortieService.demanderPret(membre.getId(), new BigDecimal("1000.00"));
+        Sortie sortie = sortieService.demanderPret(membre.getId(), new BigDecimal("1000.00"), ChoixDePaiement.NON_PRECISE);
         sortieService.accepterSg(sortie.getId());
         sortieService.accepterTr(sortie.getId());
 
@@ -821,7 +821,7 @@ class ApiApplicationTests {
         assertEquals(1, prets.size());
         Pret pret = prets.get(0);
 
-        Remboursement remb = remboursementService.demanderRemboursement(pret.getId(), pret.getMontantARembourser());
+        Remboursement remb = remboursementService.demanderRemboursement(pret.getId(), pret.getMontantARembourser(), ChoixDePaiement.NON_PRECISE);
         remboursementService.validerRemboursement(remb.getId());
 
         // Clôturer l'exercice doit maintenant réussir

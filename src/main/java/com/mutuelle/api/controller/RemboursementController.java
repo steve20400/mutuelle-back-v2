@@ -26,7 +26,7 @@ public class RemboursementController {
     @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping
     public ResponseEntity<?> demanderRemboursement(@Valid @RequestBody RemboursementRequest request) {
-        Remboursement remboursement = remboursementService.demanderRemboursement(request.getPretId(), request.getMontant());
+        Remboursement remboursement = remboursementService.demanderRemboursement(request.getPretId(), request.getMontant(), request.choixDePaiement());
         return ResponseEntity.status(HttpStatus.CREATED).body(remboursement);
     }
 

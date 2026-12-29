@@ -1,5 +1,6 @@
 package com.mutuelle.api.service;
 
+import com.mutuelle.api.entity.ChoixDePaiement;
 import com.mutuelle.api.entity.ActionJournal;
 import com.mutuelle.api.entity.Exercice;
 import com.mutuelle.api.entity.TypeOperation;
@@ -90,7 +91,7 @@ public class RemboursementService {
         return remboursementRepository.findAll();
     }
 
-    public Remboursement demanderRemboursement(String pretId, BigDecimal montant) {
+    public Remboursement demanderRemboursement(String pretId, BigDecimal montant, ChoixDePaiement choix) {
         // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
         // en plus le code reçu par courriel (tâche T11) : c'est la somme qui fait le dégât,
         // pas le nom de l'opération.
@@ -136,6 +137,10 @@ public class RemboursementService {
                 .dateRemboursement(simulationClock.now())
                 .statut("en_attente_tr")
                 .build();
+        // Le moyen de paiement choisi, enregistre avec l'operation (tache T19) : le jour ou
+        // une somme manque, il faut pouvoir dire par ou l'argent devait passer.
+        choix.appliquerA(remboursement);
+
 
         Remboursement saved = remboursementRepository.save(remboursement);
 

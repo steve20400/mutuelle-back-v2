@@ -33,21 +33,21 @@ public class VersementController {
     @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/inscription")
     public ResponseEntity<?> demanderInscription(@Valid @RequestBody DemandeInscriptionRequest request) {
-        Versement versement = versementService.demanderInscription(request.getMembreId(), request.getMontant());
+        Versement versement = versementService.demanderInscription(request.getMembreId(), request.getMontant(), request.choixDePaiement());
         return ResponseEntity.status(HttpStatus.CREATED).body(versement);
     }
 
     @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/solidarite")
     public ResponseEntity<?> demanderSolidarite(@Valid @RequestBody DemandeSolidariteRequest request) {
-        Versement versement = versementService.demanderSolidarite(request.getMembreId(), request.getMontant());
+        Versement versement = versementService.demanderSolidarite(request.getMembreId(), request.getMontant(), request.choixDePaiement());
         return ResponseEntity.status(HttpStatus.CREATED).body(versement);
     }
 
     @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/epargne")
     public ResponseEntity<?> demanderEpargne(@Valid @RequestBody DemandeEpargneRequest request) {
-        Versement versement = versementService.demanderEpargne(request.getMembreId(), request.getMontant());
+        Versement versement = versementService.demanderEpargne(request.getMembreId(), request.getMontant(), request.choixDePaiement());
         return ResponseEntity.status(HttpStatus.CREATED).body(versement);
     }
 

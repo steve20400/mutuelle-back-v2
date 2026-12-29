@@ -940,6 +940,44 @@ jobs:
             "$(curl -s -H "Authorization: Bearer $president" "$JOURNAL?taille=200" \
                | jq -r "[.lignes[] | select(.cibleId == \"$invit_id\" and .action == \"INVITATION_VALIDEE\")][0].action // empty")"
 
+          # --- Tache T19 : moyen de paiement choisi pour chaque operation ---
+          pin_t19=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d '{"pin":"1234"}' $API/api/auth/pin/verify | jq -r '.pinToken // empty')
+          epargne_t19() { # corps json
+            curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t19" \
+              -H 'Content-Type: application/json' -d "$1" $API/api/versements/epargne
+          }
+          # Especes : il faut dire A QUI. C'est precisement ce que personne ne pouvait dire
+          # jusqu'ici quand une somme manquait.
+          especes=$(epargne_t19 "{\"membreId\":\"$member_id\",\"montant\":1100,\"moyenPaiement\":\"ESPECES\",\"remisA\":\"Tresorier\"}")
+          check "especes : moyen enregistre" ESPECES "$(echo "$especes" | jq -r '.moyenPaiement')"
+          check "especes : destinataire enregistre" Tresorier "$(echo "$especes" | jq -r '.remisA')"
+          # Mobile Money : l'argent ne passe par les mains de personne.
+          momo=$(epargne_t19 "{\"membreId\":\"$member_id\",\"montant\":1200,\"moyenPaiement\":\"MOBILE_MONEY\"}")
+          check "mobile money : moyen enregistre" MOBILE_MONEY "$(echo "$momo" | jq -r '.moyenPaiement')"
+          check "mobile money : aucun destinataire" true "$(echo "$momo" | jq -r '.remisA == null')"
+          # Les deux a la fois n'a pas de sens, et les especes sans destinataire non plus.
+          check "mobile money avec destinataire refuse" PAYMENT_METHOD_INCONSISTENT \
+            "$(epargne_t19 "{\"membreId\":\"$member_id\",\"montant\":1300,\"moyenPaiement\":\"MOBILE_MONEY\",\"remisA\":\"Tresorier\"}" | jq -r '.code // empty')"
+          check "especes sans destinataire refuse" CASH_RECIPIENT_REQUIRED \
+            "$(epargne_t19 "{\"membreId\":\"$member_id\",\"montant\":1400,\"moyenPaiement\":\"ESPECES\"}" | jq -r '.code // empty')"
+          # Une version de l'application qui ne dit rien continue de fonctionner : l'operation
+          # est alors enregistree sans moyen precise, et on n'invente pas un choix.
+          sans_moyen=$(epargne_t19 "{\"membreId\":\"$member_id\",\"montant\":1500}")
+          check "sans moyen precise : la demande passe" true "$(echo "$sans_moyen" | jq -r '(.id | length) > 0')"
+          check "sans moyen precise : rien n'est invente" true "$(echo "$sans_moyen" | jq -r '.moyenPaiement == null')"
+          # Le membre retrouve le moyen dans son historique.
+          id_especes=$(echo "$especes" | jq -r '.id')
+          check "le moyen figure dans l'historique" ESPECES \
+            "$(curl -s -H "Authorization: Bearer $member_token" $API/api/versements/membre/$member_id \
+               | jq -r "[.[] | select(.id == \"$id_especes\")][0].moyenPaiement")"
+          # Une sortie aussi : le membre dit comment il veut etre paye.
+          retrait_t19=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t19" \
+            -H 'Content-Type: application/json' \
+            -d "{\"membreId\":\"$member_id\",\"montant\":500,\"moyenPaiement\":\"MOBILE_MONEY\"}" \
+            $API/api/sorties/demande-retrait)
+          check "sortie : moyen enregistre" MOBILE_MONEY "$(echo "$retrait_t19" | jq -r '.moyenPaiement')"
+
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }
 
