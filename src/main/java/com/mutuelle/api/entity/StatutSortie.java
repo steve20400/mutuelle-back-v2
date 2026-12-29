@@ -7,5 +7,10 @@ public enum StatutSortie {
     accepte_par_sg_accepte_par_tr,
     refuse_par_sg_accepte_par_tr,
     refuse_par_sg_refuse_par_tr,
-    recue_par_membre
+    recue_par_membre,
+    /**
+     * Annulée par le demandeur lui-même, tant qu'elle attendait une validation (tâche T15).
+     * Distinct d'un refus, qui est une décision du bureau.
+     */
+    annule
 }

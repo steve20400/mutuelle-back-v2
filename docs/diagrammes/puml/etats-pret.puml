@@ -1,0 +1,34 @@
+@startuml etats-pret
+' Diagramme d'etats-transitions d'un PRET (tache T15).
+' Transcrit depuis Pret et RemboursementService. Le retard et la penalite ne sont pas des
+' valeurs du statut mais des situations constatees a l'echeance : elles sont representees
+' comme telles, et non comme des etats inventes.
+skinparam backgroundColor transparent
+skinparam shadowing false
+skinparam stateBackgroundColor #E8EEF7
+skinparam stateBorderColor #0D1F3C
+skinparam stateFontColor #0D1F3C
+skinparam stateArrowColor #0D1F3C
+
+[*] --> non_rembourse : sortie accordee\npar les deux niveaux
+
+state non_rembourse as "non rembourse" {
+  state a_jour as "dans les delais"
+  state en_retard as "echeance depassee"
+  [*] --> a_jour
+  a_jour --> en_retard : la date d'echeance\nest passee
+  en_retard --> en_retard : penalite appliquee\n[prelevee sur l'epargne]
+}
+
+state rembourse as "rembourse" : Entierement rembourse
+
+non_rembourse --> rembourse : dernier remboursement\nvalide par le tresorier
+rembourse --> [*]
+
+note right of en_retard
+  Le statut en base reste
+  « non rembourse » : le retard
+  se deduit de la date d'echeance,
+  il n'est pas un etat a part.
+end note
+@enduml

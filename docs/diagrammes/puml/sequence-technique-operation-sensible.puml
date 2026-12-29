@@ -1,0 +1,47 @@
+@startuml sequence-technique-operation-sensible
+' SEQUENCE TECHNIQUE — Demander un retrait, operation sensible (taches T11 et T15).
+'
+' Memes regles : acteur, ecran, serveur d'application, systeme externe vu comme un tout,
+' traitements internes en messages vers soi-meme, pas de base de donnees.
+title Sequence technique — Demander un retrait (operation sensible)
+
+skinparam backgroundColor transparent
+skinparam shadowing false
+skinparam sequenceArrowColor #0D1F3C
+skinparam sequenceLifeLineBorderColor #0D1F3C
+skinparam sequenceLifeLineBackgroundColor #E8EEF7
+skinparam sequenceParticipantBorderColor #0D1F3C
+skinparam sequenceParticipantBackgroundColor #E8EEF7
+skinparam sequenceParticipantFontColor #0D1F3C
+skinparam sequenceActorBorderColor #0D1F3C
+skinparam sequenceActorBackgroundColor #E8EEF7
+
+actor "Membre" as Membre
+participant "Ecran de demande" as Ecran
+participant "Serveur d'application" as Serveur
+participant "Service de courriel" as Courriel
+
+Membre -> Ecran : demander un retrait
+Ecran -> Serveur : demander un retrait
+Serveur -> Serveur : verifier la preuve de code secret
+Serveur -> Serveur : exiger un code de confirmation
+Serveur --> Ecran : code de confirmation exige
+
+Ecran -> Serveur : demander un code de confirmation
+Serveur -> Serveur : engendrer le code
+Serveur -> Courriel : envoyer le code
+Courriel --> Serveur : envoi accepte
+Serveur --> Ecran : code envoye
+Ecran --> Membre : code attendu
+
+Membre -> Ecran : saisir le code recu
+Ecran -> Serveur : demander un retrait
+Serveur -> Serveur : verifier le code de confirmation
+Serveur -> Serveur : verifier les regles de la mutuelle
+Serveur -> Serveur : enregistrer la demande
+Serveur -> Serveur : consommer le code de confirmation
+Serveur -> Courriel : envoyer le recu
+Courriel --> Serveur : envoi accepte
+Serveur --> Ecran : demande enregistree
+Ecran --> Membre : demande enregistree
+@enduml

@@ -19,8 +19,10 @@ public enum ActionJournal {
     VERSEMENT_DEMANDE,
     /** Le trésorier a validé un versement. */
     VERSEMENT_ACCEPTE,
-    /** Le trésorier a refusé un versement. */
+    /** Le trésorier a refusé un versement, avec motif. */
     VERSEMENT_REFUSE,
+    /** Le membre a annulé sa propre déclaration, avant validation (tâche T15). */
+    VERSEMENT_ANNULE,
 
     // --- Sorties d'argent ----------------------------------------------------
     /** Un membre a demandé un retrait, un emprunt ou une aide. */
@@ -35,6 +37,8 @@ public enum ActionJournal {
     SORTIE_REFUSEE_PAR_TRESORIER,
     /** Le membre a confirmé avoir reçu l'argent. */
     SORTIE_RECUE_PAR_MEMBRE,
+    /** Le membre a annulé sa propre demande, avant toute validation (tâche T15). */
+    SORTIE_ANNULEE,
     /** Un emprunt a été accordé. */
     PRET_ACCORDE,
     /** Une pénalité de retard a été appliquée à un emprunt. */

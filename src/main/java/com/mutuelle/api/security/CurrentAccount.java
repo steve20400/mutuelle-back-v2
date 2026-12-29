@@ -62,6 +62,26 @@ public class CurrentAccount {
         throw new BusinessException(ErrorCode.FORBIDDEN_NOT_OWNER);
     }
 
+    /**
+     * Refuse la demande si elle n'est pas envoyée par le membre lui-même — <b>le bureau compris</b>.
+     *
+     * <p>Plus strict que {@link #requireSelfOrBoard(String)}, et c'est voulu pour l'annulation
+     * d'une demande (tâche T15) : annuler, c'est défaire son propre geste. Le bureau, lui,
+     * <i>refuse</i>, avec un motif — ce n'est pas le même acte, et le membre comme le journal
+     * doivent pouvoir les distinguer.</p>
+     *
+     * @throws BusinessException {@link ErrorCode#FORBIDDEN_NOT_OWNER} (403)
+     */
+    public void requireSelf(String targetMemberId) {
+        if (!isAuthenticated()) {
+            return;
+        }
+        if (isMember() && targetMemberId != null && targetMemberId.equals(memberId().orElse(null))) {
+            return;
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN_NOT_OWNER);
+    }
+
     /** Vrai tant que la demande porte un jeton valide. Faux quand le jeton n'est pas exigé. */
     public boolean isAuthenticated() {
         return authentication().isPresent();

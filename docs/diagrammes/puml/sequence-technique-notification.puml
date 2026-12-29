@@ -1,0 +1,36 @@
+@startuml sequence-technique-notification
+' SEQUENCE TECHNIQUE — Valider un versement et prevenir le membre (taches T8 et T15).
+'
+' Memes regles. Le telephone du membre n'est pas une ligne de vie : il est atteint par le
+' service de notification, vu comme un tout.
+title Sequence technique — Valider un versement et prevenir le membre
+
+skinparam backgroundColor transparent
+skinparam shadowing false
+skinparam sequenceArrowColor #0D1F3C
+skinparam sequenceLifeLineBorderColor #0D1F3C
+skinparam sequenceLifeLineBackgroundColor #E8EEF7
+skinparam sequenceParticipantBorderColor #0D1F3C
+skinparam sequenceParticipantBackgroundColor #E8EEF7
+skinparam sequenceParticipantFontColor #0D1F3C
+skinparam sequenceActorBorderColor #0D1F3C
+skinparam sequenceActorBackgroundColor #E8EEF7
+
+actor "Tresorier" as Tresorier
+participant "Ecran du bureau" as Ecran
+participant "Serveur d'application" as Serveur
+participant "Service de notification" as Notification
+
+Tresorier -> Ecran : valider un versement
+Ecran -> Serveur : valider le versement
+Serveur -> Serveur : verifier le role
+Serveur -> Serveur : verifier l'etat du versement
+Serveur -> Serveur : encaisser le versement
+Serveur -> Serveur : composer la notification
+Serveur -> Notification : envoyer sur le telephone
+Notification --> Serveur : envoi accepte
+Serveur -> Serveur : enregistrer la notification
+Serveur -> Serveur : inscrire au journal
+Serveur --> Ecran : versement valide
+Ecran --> Tresorier : versement valide
+@enduml

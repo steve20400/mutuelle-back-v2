@@ -65,4 +65,12 @@ public class Versement {
 
     @Column(name = "description", length = 512)
     private String description;
+
+    /**
+     * Pourquoi la demande a été refusée, tel que le bureau l'a écrit (tâche T15). Montré au
+     * membre : un refus sans motif l'oblige à aller demander, ce qui est précisément ce que
+     * l'application devait éviter. Nul tant qu'il n'y a pas eu de refus.
+     */
+    @Column(name = "motif_refus", length = 300)
+    private String motifRefus;
 }

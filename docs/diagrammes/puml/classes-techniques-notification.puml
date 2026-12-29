@@ -1,0 +1,42 @@
+@startuml classes-techniques-notification
+' CLASSES TECHNIQUES — Valider un versement et prevenir le membre (tache T15).
+' Transformation STRICTE de sequence-technique-notification.puml (meme methode).
+title Classes techniques — Valider un versement et prevenir le membre
+
+' « allowmixing » autorise un acteur a cote des classes : la methode de l'ecole
+' demande que l'utilisateur reste un acteur, et non une classe de plus.
+allowmixing
+
+skinparam backgroundColor transparent
+skinparam shadowing false
+skinparam classBackgroundColor #E8EEF7
+skinparam classBorderColor #0D1F3C
+skinparam classFontColor #0D1F3C
+skinparam classArrowColor #0D1F3C
+skinparam actorBorderColor #0D1F3C
+skinparam actorBackgroundColor #E8EEF7
+
+actor "Tresorier" as Tresorier
+
+class "Ecran du bureau" as Ecran {
+  + valider un versement()
+}
+
+class "Serveur d'application" as Serveur {
+  + valider le versement()
+  + verifier le role()
+  + verifier l'etat du versement()
+  + encaisser le versement()
+  + composer la notification()
+  + enregistrer la notification()
+  + inscrire au journal()
+}
+
+class "Service de notification" as Notification {
+  + envoyer sur le telephone()
+}
+
+Tresorier --> Ecran : valider un versement
+Ecran --> Serveur : valider le versement
+Serveur --> Notification : envoyer sur le telephone
+@enduml

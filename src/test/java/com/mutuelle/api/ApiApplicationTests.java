@@ -234,10 +234,13 @@ class ApiApplicationTests {
 
         Versement versement = versementService.demanderInscription(membre.getId(), new BigDecimal("750000.00"));
 
-        // Refuser le versement
-        Versement versementRefuse = versementService.refuserVersement(versement.getId());
+        // Refuser le versement. Le motif est obligatoire depuis la tache T15 : un refus sans
+        // explication obligeait le membre a aller demander pourquoi.
+        Versement versementRefuse = versementService.refuserVersement(
+                versement.getId(), "Somme non recue a la tresorerie.");
 
         assertEquals(StatutVersement.refuse, versementRefuse.getStatut());
+        assertEquals("Somme non recue a la tresorerie.", versementRefuse.getMotifRefus());
 
         // Le membre ne doit pas avoir l'inscription payée
         Membre membreMisAJour = membreRepository.findById(membre.getId()).orElseThrow();
