@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 
 @RestController
@@ -95,8 +97,18 @@ public class SortieController {
     /** Annulation par le membre lui-même, tant qu'aucun niveau n'a tranché (tâche T15). */
     @RequiresSecurityLevel(SecurityLevel.OPERATION)
     @PostMapping("/sorties/{id}/annuler")
-    public ResponseEntity<?> annulerSortie(@PathVariable String id) {
-        return ResponseEntity.ok(sortieService.annulerSortie(id));
+    public ResponseEntity<Map<String, Object>> annulerSortie(@PathVariable String id) {
+        Sortie annulee = sortieService.annulerSortie(id);
+        // L'opération elle-même n'est pas renvoyée : son membre est chargé à la demande
+        // (« lazy ») et la session est fermée avant l'écriture de la réponse
+        // (spring.jpa.open-in-view=false). La sérialiser échouerait — c'est exactement ce qui
+        // est arrivé à la première version de cette route. L'application recharge la liste de
+        // toute façon, et le flux temps réel l'y invite (tâche T12).
+        Map<String, Object> corps = new LinkedHashMap<>();
+        corps.put("success", true);
+        corps.put("id", annulee.getId());
+        corps.put("statut", annulee.getStatut().name());
+        return ResponseEntity.ok(corps);
     }
 
     @RequiresSecurityLevel(SecurityLevel.OPERATION)

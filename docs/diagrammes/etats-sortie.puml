@@ -1,0 +1,45 @@
+@startuml etats-sortie
+' Diagramme d'etats-transitions d'une SORTIE (tache T15) : retrait, emprunt ou aide.
+' Transcrit depuis StatutSortie et SortieService. Le circuit a deux niveaux : le secretaire
+' general d'abord, le tresorier ensuite.
+skinparam backgroundColor transparent
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #E8EEF7
+  BorderColor #0D1F3C
+  FontColor #0D1F3C
+  ArrowColor #0D1F3C
+}
+
+[*] --> en_attente_secretaire_general : le membre demande\nun retrait, un emprunt ou une aide
+
+state en_attente_secretaire_general as "en_attente_secretaire_general" : Premier niveau
+state en_attente_tresorier as "en_attente_tresorier" : Second niveau
+state accepte_par_sg_accepte_par_tr as "accepte_par_sg_accepte_par_tr" : Accordee,\nl'argent peut sortir
+state accepte_par_sg_refuse_par_tr as "accepte_par_sg_refuse_par_tr" : Refusee au second niveau
+state refuse_par_sg_refuse_par_tr as "refuse_par_sg_refuse_par_tr" : Refusee au premier niveau
+state recue_par_membre as "recue_par_membre" : Le membre a confirme\navoir recu l'argent
+state annule as "annule" : Annulee par le membre
+
+en_attente_secretaire_general --> en_attente_tresorier : le SG accepte
+en_attente_secretaire_general --> refuse_par_sg_refuse_par_tr : le SG refuse\n[motif obligatoire]
+en_attente_secretaire_general --> annule : le demandeur annule
+
+en_attente_tresorier --> accepte_par_sg_accepte_par_tr : le tresorier accepte\n[operation sensible : code secret + code par courriel]
+en_attente_tresorier --> accepte_par_sg_refuse_par_tr : le tresorier refuse\n[motif obligatoire]
+en_attente_tresorier --> annule : le demandeur annule
+
+accepte_par_sg_accepte_par_tr --> recue_par_membre : le membre confirme\nla reception
+
+recue_par_membre --> [*]
+accepte_par_sg_refuse_par_tr --> [*]
+refuse_par_sg_refuse_par_tr --> [*]
+annule --> [*]
+
+note bottom of annule
+  L'annulation n'est possible
+  que tant qu'aucun des deux
+  niveaux n'a tranche : apres,
+  l'argent est engage.
+end note
+@enduml

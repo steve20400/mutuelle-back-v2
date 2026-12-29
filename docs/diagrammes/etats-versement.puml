@@ -1,0 +1,35 @@
+@startuml etats-versement
+' Diagramme d'etats-transitions d'un VERSEMENT (tache T15).
+' Transcrit tel quel depuis StatutVersement et VersementService : chaque transition correspond
+' a une methode, chaque etat a une valeur de l'enumeration. Rien n'est ajoute.
+skinparam backgroundColor transparent
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #E8EEF7
+  BorderColor #0D1F3C
+  FontColor #0D1F3C
+  ArrowColor #0D1F3C
+}
+
+[*] --> en_attente : le membre declare\nun versement
+
+state en_attente : Declare par le membre,\npas encore encaisse
+state accepte : Encaisse par le tresorier,\ncaisse creditee
+state refuse : Refuse par le tresorier,\navec motif obligatoire
+state annule : Annule par le membre\nlui-meme
+
+en_attente --> accepte : le tresorier valide\n(il a recu la somme)
+en_attente --> refuse : le tresorier refuse\n[motif obligatoire]
+en_attente --> annule : le demandeur annule\n[lui seul, pas le bureau]
+
+accepte --> [*]
+refuse --> [*]
+annule --> [*]
+
+note right of annule
+  Ajoute a la tache T15.
+  Distinct d'un refus :
+  l'un est un geste du membre,
+  l'autre une decision du bureau.
+end note
+@enduml

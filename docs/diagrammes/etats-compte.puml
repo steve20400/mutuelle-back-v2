@@ -1,0 +1,46 @@
+@startuml etats-compte
+' Diagramme d'etats-transitions d'un COMPTE MEMBRE (tache T15).
+' Transcrit depuis Membre et les services d'authentification. Les quatre indicateurs qui
+' decident de l'etat sont des colonnes reelles : compte_verifie, inscription_payee,
+' login_locked_until, compte_bloque. Rien d'invente.
+skinparam backgroundColor transparent
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #E8EEF7
+  BorderColor #0D1F3C
+  FontColor #0D1F3C
+  ArrowColor #0D1F3C
+}
+
+[*] --> cree : le secretaire general\nenregistre le membre
+
+state cree as "cree" : Mot de passe provisoire,\ndoit etre change
+state active as "active" : Mot de passe choisi\n(compte_verifie)
+state inscrit as "inscrit" : Droit d'inscription paye,\nles onglets s'ouvrent
+state verrouille as "verrouille" : Ferme un quart d'heure\napres cinq mots de passe faux
+state bloque as "bloque" : Ferme apres une operation\ncontestee par le titulaire
+
+cree --> active : le membre remplace\nson mot de passe provisoire
+active --> inscrit : le droit d'inscription\nest valide par le tresorier
+
+inscrit --> verrouille : cinq mots de passe\nfaux de suite
+verrouille --> inscrit : apres un quart d'heure,\nou par le mot de passe oublie
+
+inscrit --> bloque : le titulaire conteste\nune operation deja executee
+bloque --> inscrit : le tresorier ou le president\nleve le blocage
+
+note right of bloque
+  Aucun delai ne leve ce blocage,
+  contrairement au verrouillage :
+  il faut que le bureau ait traite
+  l'incident. Les sessions ouvertes
+  sont fermees au passage.
+end note
+
+note bottom of active
+  Un changement de mot de passe,
+  a tout moment, ferme les sessions
+  ouvertes sur les autres telephones
+  (version du jeton incrementee).
+end note
+@enduml
