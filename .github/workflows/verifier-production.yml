@@ -1,0 +1,89 @@
+name: Verifier la production
+
+# Pourquoi ce workflow existe : depuis la connexion de developpement, les adresses
+# en onrender.com repondent « connexion reinitialisee » — le serveur de GitHub, lui,
+# les joint sans peine. Verifier une mise en ligne demandait donc d'attendre un
+# reveil improbable, ou de croire sur parole que le deploiement avait abouti.
+#
+# Ce workflow ne fait que CONSTATER : il n'ecrit rien, ne deploie rien, et
+# n'affiche aucune donnee de membre — seulement la version publiee, le temps de
+# reponse, et le code HTTP de quelques routes. Il se lance a la main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_attendue:
+        description: "Version attendue (ex. 1.24.0). Vide : on constate sans juger."
+        required: false
+        default: ""
+
+env:
+  API: https://mutuelle-back-v2.onrender.com
+
+jobs:
+  constater:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reveiller le serveur et lire sa version
+        id: hello
+        run: |
+          set -u
+          # Le service gratuit s'endort apres un quart d'heure : son reveil depasse
+          # parfois deux minutes. On patiente, sans conclure trop vite a une panne.
+          version=""
+          for essai in $(seq 1 20); do
+            reponse=$(curl -s --max-time 30 "$API/api/hello" || true)
+            version=$(echo "$reponse" | jq -r '.version // empty' 2>/dev/null || true)
+            if [ -n "$version" ]; then
+              echo "Reveille au bout de $essai essai(s)."
+              break
+            fi
+            sleep 15
+          done
+          if [ -z "$version" ]; then
+            echo "::error::Le serveur n'a pas repondu apres vingt essais (cinq minutes)."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version publiee : $version"
+
+      - name: Comparer a la version attendue
+        if: inputs.version_attendue != ''
+        run: |
+          set -u
+          attendue="${{ inputs.version_attendue }}"
+          obtenue="${{ steps.hello.outputs.version }}"
+          if [ "$attendue" != "$obtenue" ]; then
+            echo "::error::Version attendue $attendue, obtenue $obtenue — le deploiement n'est pas termine."
+            exit 1
+          fi
+          echo "La production publie bien $obtenue."
+
+      - name: Routes sensibles — codes HTTP seulement
+        run: |
+          set -u
+          # Aucune donnee de membre n'est lue ni affichee : uniquement des codes.
+          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$@"; }
+          echo "| Route | Attendu | Obtenu |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echecs=0
+          verifier() { # libelle, attendu, obtenu
+            if [ "$2" = "$3" ]; then
+              echo "| $1 | $2 | $3 |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "| $1 | $2 | **$3** |" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::$1 : attendu $2, obtenu $3"
+              echecs=$((echecs + 1))
+            fi
+          }
+          verifier "liste des membres sans jeton" 401 "$(code $API/api/membres)"
+          verifier "journal sans jeton" 401 "$(code $API/api/journal)"
+          verifier "paiement sans jeton" 401 "$(code -X POST -H 'Content-Type: application/json' -d '{}' $API/api/paiements)"
+          verifier "adresse inconnue" 404 "$(code $API/api/cette-route-n-existe-pas)"
+          [ "$echecs" -eq 0 ] || exit 1
+
+      - name: Resume
+        if: always()
+        run: |
+          echo "## Production" >> "$GITHUB_STEP_SUMMARY"
+          echo "Version publiee : **${{ steps.hello.outputs.version }}**" >> "$GITHUB_STEP_SUMMARY"
