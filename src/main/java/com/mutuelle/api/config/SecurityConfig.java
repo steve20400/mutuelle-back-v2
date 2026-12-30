@@ -77,6 +77,12 @@ public class SecurityConfig {
                 // secretaire general valide ensuite — un lien transfere ne suffit donc pas a
                 // entrer dans la mutuelle.
                 .requestMatchers(Routes.INSCRIPTION + "/**").permitAll()
+                // Rappels des operateurs de telephonie (T16) : c'est l'operateur qui appelle,
+                // pas le membre, donc aucun jeton de connexion. Le jeton de l'adresse montre que
+                // l'appel vient de lui — et rien de plus : on reinterroge l'operateur avant de
+                // conclure quoi que ce soit. L'adresse etant publique, un appel sans jeton
+                // valable est simplement ignore.
+                .requestMatchers(Routes.OPERATOR_CALLBACKS).permitAll()
 
                 // Membres : création par le secrétaire général, liste pour le bureau,
                 // fiche et données personnelles pour le membre lui-même ou le bureau.

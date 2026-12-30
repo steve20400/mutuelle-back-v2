@@ -101,4 +101,16 @@ public final class Routes {
      * invitée n'a pas encore de compte, c'est précisément ce qu'on lui propose.
      */
     public static final String INSCRIPTION = "/inscription";
+
+    /** Paiements conduits par un opérateur de téléphonie (tâche T16). */
+    public static final String OPERATOR_PAYMENTS = API + "/paiements";
+
+    /**
+     * Rappels des opérateurs, sous {@link #OPERATOR_PAYMENTS}.
+     *
+     * <p>Sans jeton de connexion : c'est l'opérateur qui appelle, pas le membre. Le jeton de
+     * l'adresse montre que l'appel vient bien de lui — et rien de plus : la décision se prend en
+     * réinterrogeant l'opérateur, jamais sur la foi de ce que le rappel annonce.</p>
+     */
+    public static final String OPERATOR_CALLBACKS = OPERATOR_PAYMENTS + "/rappel/**";
 }
