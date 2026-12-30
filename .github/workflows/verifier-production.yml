@@ -79,7 +79,9 @@ jobs:
           verifier "liste des membres sans jeton" 401 "$(code $API/api/membres)"
           verifier "journal sans jeton" 401 "$(code $API/api/journal)"
           verifier "paiement sans jeton" 401 "$(code -X POST -H 'Content-Type: application/json' -d '{}' $API/api/paiements)"
-          verifier "adresse inconnue" 404 "$(code $API/api/cette-route-n-existe-pas)"
+          # 401 et non 404 : la securite se prononce AVANT le routage, donc le serveur ne
+          # dit pas a un appelant anonyme quelles adresses existent. C'est mieux ainsi.
+          verifier "adresse inconnue, appelant anonyme" 401 "$(code $API/api/cette-route-n-existe-pas)"
           [ "$echecs" -eq 0 ] || exit 1
 
       - name: Resume
