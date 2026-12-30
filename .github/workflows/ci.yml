@@ -981,7 +981,8 @@ jobs:
           # --- Tache T20 : compte desactive, jamais supprime ---
           # Herve Kamga, du jeu d'essai, a 250 000 de dette de solidarite : son compte est
           # desactive. Il doit pouvoir se connecter et PAYER, mais plus rien DEMANDER.
-          desactive=$(connexion 'herve.kamga@mutuelle.test' 'Test2026!' $API/api/auth/login-membre)
+          desactive=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"herve.kamga@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre)
           d_token=$(echo "$desactive" | jq -r '.token // empty')
           d_id=$(echo "$desactive" | jq -r '.data.id')
           check "desactive : il se connecte quand meme" true "$([ -n "$d_token" ] && echo true || echo false)"
