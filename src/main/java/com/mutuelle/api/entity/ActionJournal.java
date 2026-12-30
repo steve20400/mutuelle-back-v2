@@ -81,6 +81,17 @@ public enum ActionJournal {
      */
     MOT_DE_PASSE_REINITIALISE_PAR_LE_BUREAU,
     /** Un membre a déclaré ne pas être à l'origine d'une opération (tâche T11). */
+    /** Paiement demande a un operateur de telephonie (tache T16). La somme n'a pas encore bouge. */
+    PAIEMENT_DEMANDE,
+    /** L'operateur confirme le paiement : c'est la seule confirmation qui autorise a crediter. */
+    PAIEMENT_ABOUTI,
+    /** Refuse par l'operateur ou par le membre — code faux, solde insuffisant, refus. */
+    PAIEMENT_ECHOUE,
+    /** Aucune reponse au terme du delai. Different d'un refus : nous ne savons pas. */
+    PAIEMENT_EXPIRE,
+    /** Appel recu sur une adresse de rappel sans jeton valable : on n'y donne pas suite. */
+    PAIEMENT_RAPPEL_REFUSE,
+
     OPERATION_CONTESTEE,
     /** Un compte a été bloqué à la suite d'une contestation (tâche T11). */
     COMPTE_BLOQUE,

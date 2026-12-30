@@ -4,7 +4,7 @@ Fichier généré par `scripts/list-routes.py` à partir du code : ne pas modifi
 Adresses de base : `src/main/java/com/mutuelle/api/config/Routes.java`.
 Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 
-**101 routes.**
+**106 routes.**
 
 ## Activite
 
@@ -109,6 +109,16 @@ Documentation interactive (paramètres, corps, réponses) : `/swagger-ui.html`.
 | Méthode | Route |
 |---|---|
 | POST | `/api/auth/otp/send-code` |
+
+## Paiement
+
+| Méthode | Route |
+|---|---|
+| POST | `/api/paiements` |
+| GET | `/api/paiements/operation/{typeOperation}/{operationId}` |
+| POST | `/api/paiements/rappel/mtn/{jeton}` |
+| POST | `/api/paiements/rappel/orange/{jeton}` |
+| GET | `/api/paiements/{reference}` |
 
 ## ParametresAide
 

@@ -182,6 +182,20 @@ public enum ErrorCode {
     /** Paiement en espèces sans dire à qui : c'est précisément ce qu'il faut savoir. */
     CASH_RECIPIENT_REQUIRED(HttpStatus.BAD_REQUEST),
 
+    // --- Paiement par un opérateur (tâche T16) -------------------------------
+    /** Le moyen de paiement de cette opération n'est pas Mobile Money : rien à demander. */
+    PAYMENT_NOT_MOBILE_MONEY(HttpStatus.BAD_REQUEST),
+    /** Un paiement est déjà en cours ou abouti pour cette opération : en relancer un ferait payer deux fois. */
+    PAYMENT_ALREADY_RUNNING(HttpStatus.CONFLICT),
+    /** Paiement d'opérateur inconnu : la référence ne correspond à rien. */
+    OPERATOR_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),
+    /** L'opérateur n'a pas accepté la demande. Le membre peut recommencer. */
+    PAYMENT_REFUSED(HttpStatus.BAD_GATEWAY),
+    /** Trop de demandes de paiement en peu de temps : chacune fait sonner le téléphone du membre. */
+    PAYMENT_TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS),
+    /** Numéro de téléphone absent ou mal formé : l'opérateur refuserait de toute façon. */
+    PAYMENT_PHONE_INVALID(HttpStatus.BAD_REQUEST),
+
     // --- Compte désactivé (tâche T20) ----------------------------------------
     /**
      * Le compte est désactivé : sa dette de solidarité a atteint le seuil. Le membre peut

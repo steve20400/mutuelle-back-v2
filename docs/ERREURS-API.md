@@ -56,7 +56,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-74 codes.
+80 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
@@ -126,6 +126,12 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `INVITATION_NOT_FOUND` | 404 | Cette invitation n'existe pas. |
 | `PAYMENT_METHOD_INCONSISTENT` | 400 | Mobile Money et remise en espèces à la fois : choisissez l'un ou l'autre. |
 | `CASH_RECIPIENT_REQUIRED` | 400 | Dites à qui vous remettez l'argent : au trésorier, au secrétaire général, ou à un autre responsable. |
+| `PAYMENT_NOT_MOBILE_MONEY` | 400 | Cette opération n'est pas réglée par Mobile Money : il n'y a rien à demander à l'opérateur. |
+| `PAYMENT_ALREADY_RUNNING` | 409 | Un paiement est déjà en cours pour cette opération. Attendez sa réponse plutôt que d'en lancer un second : vous risqueriez d'être débité deux fois. |
+| `OPERATOR_PAYMENT_NOT_FOUND` | 404 | Ce paiement est introuvable. |
+| `PAYMENT_REFUSED` | 502 | L'opérateur n'a pas accepté la demande. Vérifiez votre numéro et votre solde, puis recommencez. |
+| `PAYMENT_TOO_MANY_REQUESTS` | 429 | Trop de demandes de paiement en peu de temps. Patientez un moment avant de recommencer. |
+| `PAYMENT_PHONE_INVALID` | 400 | Numéro de téléphone absent ou mal formé. Indiquez un numéro camerounais à neuf chiffres. |
 | `ACCOUNT_DEACTIVATED` | 409 | Votre compte est désactivé : votre dette de solidarité a atteint le plafond. Vous pouvez encore verser pour la réduire, mais plus faire de demande. Écrivez au secrétaire général pour la réactivation. |
 | `POSITION_VACANT` | 404 | Aucun membre n'occupe ce poste. |
 | `ROUTE_NOT_FOUND` | 404 | Cette page n'existe pas. |

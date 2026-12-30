@@ -1014,6 +1014,68 @@ jobs:
           check "desactive : le compte existe toujours" 200 \
             "$(http_status -H "Authorization: Bearer $sg_token" $API/api/membres/$d_id)"
 
+          # --- Tache T16 : paiement conduit par un operateur de telephonie ---
+          # Aucune cle d'operateur en verification automatique : la passerelle de repli
+          # journalise la demande et ne fait JAMAIS aboutir un paiement, meme pour faire
+          # plaisir aux essais. C'est exactement ce qu'on veut verifier ici.
+          check "paiement : rien sans jeton" 401 \
+            "$(http_status -X POST -H 'Content-Type: application/json' \
+               -d '{"typeOperation":"VERSEMENT","operationId":"x","operateur":"MTN_MOMO","numero":"670000000"}' \
+               $API/api/paiements)"
+          paiement_t16() { # corps json
+            curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+              -d "$1" $API/api/paiements
+          }
+          # L'operation payee en especes n'a rien a demander a l'operateur.
+          check "paiement : especes refusees" PAYMENT_NOT_MOBILE_MONEY \
+            "$(paiement_t16 "{\"typeOperation\":\"VERSEMENT\",\"operationId\":\"$id_especes\",\"operateur\":\"MTN_MOMO\",\"numero\":\"670000000\"}" | jq -r '.code // empty')"
+          id_momo=$(echo "$momo" | jq -r '.id')
+          # Un numero mal forme serait refuse par l'operateur : autant le dire tout de suite.
+          check "paiement : numero mal forme refuse" PAYMENT_PHONE_INVALID \
+            "$(paiement_t16 "{\"typeOperation\":\"VERSEMENT\",\"operationId\":\"$id_momo\",\"operateur\":\"MTN_MOMO\",\"numero\":\"12345\"}" | jq -r '.code // empty')"
+          # La demande part : 202, et non 201. La somme n'a pas bouge.
+          check "paiement : demande acceptee (202, pas 201)" 202 \
+            "$(http_status -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+               -d "{\"typeOperation\":\"VERSEMENT\",\"operationId\":\"$id_momo\",\"operateur\":\"MTN_MOMO\",\"numero\":\"+237670000000\"}" \
+               $API/api/paiements)"
+          paiement=$(curl -s -H "Authorization: Bearer $member_token" \
+            $API/api/paiements/operation/VERSEMENT/$id_momo | jq -r '.[0]')
+          reference=$(echo "$paiement" | jq -r '.reference')
+          # « Demande acceptee » n'est pas « paye ». Sans cle, rien n'aboutit jamais tout seul.
+          check "paiement : etat demande, jamais abouti" DEMANDE "$(echo "$paiement" | jq -r '.etat')"
+          check "paiement : numero normalise sans indicatif" 670000000 "$(echo "$paiement" | jq -r '.numero')"
+          check "paiement : le jeton de rappel n'est pas renvoye" true \
+            "$(echo "$paiement" | jq -r '.jetonRappelEmpreinte == null and .derniereReponse == null')"
+          # Relancer la meme operation ferait debiter deux fois le membre : c'est refuse.
+          check "paiement : deux fois la meme operation refuse" PAYMENT_ALREADY_RUNNING \
+            "$(paiement_t16 "{\"typeOperation\":\"VERSEMENT\",\"operationId\":\"$id_momo\",\"operateur\":\"MTN_MOMO\",\"numero\":\"670000000\"}" | jq -r '.code // empty')"
+          # La reference est DERIVEE de l'operation : la meme operation donne toujours la meme.
+          check "paiement : reference stable" "$reference" \
+            "$(curl -s -H "Authorization: Bearer $member_token" $API/api/paiements/operation/VERSEMENT/$id_momo | jq -r '.[0].reference')"
+          check "paiement : consultable par sa reference" DEMANDE \
+            "$(curl -s -H "Authorization: Bearer $member_token" $API/api/paiements/$reference | jq -r '.etat')"
+          # Le paiement d'un membre ne regarde que lui et le bureau.
+          check "paiement : un autre membre ne le lit pas" 403 \
+            "$(http_status -H "Authorization: Bearer $autre_token" $API/api/paiements/$reference)"
+          # L'adresse de rappel est publique : n'importe qui peut y annoncer « paiement abouti ».
+          # Un jeton inconnu recoit 200 — un operateur a qui l'on repond une erreur recommence
+          # pendant des heures — mais RIEN ne change.
+          check "paiement : rappel inconnu accepte sans bruit" 200 \
+            "$(http_status -X POST $API/api/paiements/rappel/mtn/jeton-invente)"
+          check "paiement : un rappel invente ne fait rien aboutir" DEMANDE \
+            "$(curl -s -H "Authorization: Bearer $member_token" $API/api/paiements/$reference | jq -r '.etat')"
+          check "paiement : l'operation reste en attente du tresorier" en_attente \
+            "$(curl -s -H "Authorization: Bearer $member_token" $API/api/versements/membre/$member_id \
+               | jq -r "[.[] | select(.id == \"$id_momo\")][0].statut")"
+          # Le journal du president et du commissaire aux comptes porte la demande.
+          check "paiement : la demande figure au journal" true \
+            "$(curl -s -H "Authorization: Bearer $president" "$API/api/journal?action=PAIEMENT_DEMANDE" \
+               | jq -r '(.content // .) | length > 0')"
+          # Sans cle, la demande est journalisee : c'est ce qui permet d'ecrire l'application
+          # avant que la mutuelle n'ait un compte marchand.
+          check "paiement : demande journalisee faute de cle" true \
+            "$([ "$(grep -c 'PAIEMENT - SANS CLE' security.log || true)" -ge 1 ] && echo true || echo false)"
+
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }
 
