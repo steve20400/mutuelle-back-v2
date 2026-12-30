@@ -978,6 +978,41 @@ jobs:
             $API/api/sorties/demande-retrait)
           check "sortie : moyen enregistre" MOBILE_MONEY "$(echo "$retrait_t19" | jq -r '.moyenPaiement')"
 
+          # --- Tache T20 : compte desactive, jamais supprime ---
+          # Herve Kamga, du jeu d'essai, a 250 000 de dette de solidarite : son compte est
+          # desactive. Il doit pouvoir se connecter et PAYER, mais plus rien DEMANDER.
+          desactive=$(connexion 'herve.kamga@mutuelle.test' 'Test2026!' $API/api/auth/login-membre)
+          d_token=$(echo "$desactive" | jq -r '.token // empty')
+          d_id=$(echo "$desactive" | jq -r '.data.id')
+          check "desactive : il se connecte quand meme" true "$([ -n "$d_token" ] && echo true || echo false)"
+          check "desactive : son etat le dit" Inactif "$(echo "$desactive" | jq -r '.data.etat')"
+          # Les trois demandes sont refusees, et le motif est explicite : un refus pour
+          # solidarite non soldee ne dirait pas au membre dans quelle situation il est.
+          for route in demande-retrait demande-pret demande-aide; do
+            corps="{\"membreId\":\"$d_id\",\"montant\":1000,\"typeAide\":\"maladie\"}"
+            check "desactive : $route refuse" ACCOUNT_DEACTIVATED \
+              "$(curl -s -X POST -H "Authorization: Bearer $d_token" -H 'Content-Type: application/json' \
+                 -d "$corps" $API/api/sorties/$route | jq -r '.code // empty')"
+          done
+          # Mais il peut payer : c'est ainsi qu'il sortira de cette situation.
+          check "desactive : il peut encore verser" 201 \
+            "$(http_status -X POST -H "Authorization: Bearer $d_token" -H 'Content-Type: application/json' \
+               -d "{\"membreId\":\"$d_id\",\"montant\":1000}" $API/api/versements/solidarite)"
+          # De quoi ecrire au secretaire general : pas de messagerie dans l'application, le
+          # telephone ouvre son propre logiciel de courrier avec un texte deja ecrit.
+          reactivation=$(curl -s -H "Authorization: Bearer $d_token" $API/api/membres/$d_id/reactivation)
+          check "desactive : l'adresse du secretaire general" secretaire.general@mutuelle.test \
+            "$(echo "$reactivation" | jq -r '.destinataire')"
+          check "desactive : l'objet est pret" true "$(echo "$reactivation" | jq -r '(.objet | length) > 10')"
+          check "desactive : le texte est pret" true "$(echo "$reactivation" | jq -r '(.corps | length) > 50')"
+          check "desactive : le texte porte son nom" true "$(echo "$reactivation" | jq -r '.corps | contains("Kamga")')"
+          # Ce message ne regarde que lui : un autre membre ne le lit pas.
+          check "desactive : un autre membre ne lit pas son message" 403 \
+            "$(http_status -H "Authorization: Bearer $autre_token" $API/api/membres/$d_id/reactivation)"
+          # Jamais supprime : le compte est toujours la, avec son historique.
+          check "desactive : le compte existe toujours" 200 \
+            "$(http_status -H "Authorization: Bearer $sg_token" $API/api/membres/$d_id)"
+
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }
 
