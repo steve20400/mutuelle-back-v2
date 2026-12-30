@@ -101,8 +101,10 @@ fois la même somme. C'est le point à soigner dans la fiche de l'application.
 ## 5. Ce qui sera livré
 
 1. Une table des paiements d'opérateur : référence dérivée de l'opération, opérateur, montant,
-   état, horodatages, dernière réponse reçue. Les changements d'état s'**ajoutent**, comme aux
-   journaux de la tâche T13 — un paiement dont on réécrit l'histoire ne prouve plus rien.
+   état, horodatages, dernière réponse reçue. Chaque changement d'état est **porté au journal des
+   opérations** de la tâche T13, qui est déjà en ajout seulement et que le président et le
+   commissaire aux comptes consultent déjà — plutôt qu'une table d'historique de plus, qu'il
+   faudrait leur apprendre à lire.
 2. Une seule porte, `PasserellePaiement`, et trois mises en œuvre : MTN, Orange, et une inerte
    quand aucune clé n'est fournie.
 3. Les routes : lancer un paiement pour une opération, consulter son état, recevoir les deux
