@@ -84,6 +84,13 @@ public class SortieService {
     public EligibilityResponse verifierEligibiliteAide(String membreId) {
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        // Compte désactivé (tâche T20) : comme pour le prêt, le refus est dit avant tout autre
+        // motif. Sans cela, la demande échouerait ici pour solidarité non soldée — vrai, mais
+        // le membre chercherait à verser sa solidarité sans comprendre que son compte est
+        // désactivé.
+        if (membre.estDesactive()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DEACTIVATED);
+        }
 
         boolean isInscriptionPayee = membre.getInscriptionPayee() != null && membre.getInscriptionPayee();
         boolean isSolidaritePayee = membre.getSolidaritePayee() != null && membre.getSolidaritePayee();
