@@ -190,8 +190,6 @@ public class Membre implements PinHolder, LockableAccount, PasswordAccount {
         return detteSolidarite == null || detteSolidarite.signum() <= 0;
     }
 
-    @PrePersist
-    @PreUpdate
     /**
      * Vrai quand le compte est désactivé (tâche T20) : sa dette de solidarité a atteint le seuil.
      *
@@ -222,6 +220,8 @@ public class Membre implements PinHolder, LockableAccount, PasswordAccount {
     /** Valeur de {@code etat} pour un compte désactivé. */
     public static final String ETAT_INACTIF = "Inactif";
 
+    @PrePersist
+    @PreUpdate
     public void mettreAJourEtat() {
         BigDecimal dette = this.detteSolidarite;
         if (dette == null) {
