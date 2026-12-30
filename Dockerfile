@@ -4,7 +4,13 @@ WORKDIR /app
 COPY pom.xml .
 # Pre-download dependencies into a cached layer. Only an optimisation: if Maven Central
 # answers badly at that moment, the real build below downloads whatever is still missing.
-ARG MAVEN_RETRIES="-Daether.connector.http.retryHandler.count=5 -Daether.connector.requestTimeout=120000"
+# « serviceUnavailable » enumere les codes HTTP sur lesquels Maven reessaie. Par defaut il
+# n'y a que 503 et 504 : un 429 « trop de requetes » de Maven Central fait donc echouer la
+# construction du premier coup, alors qu'une seconde d'attente suffirait. C'est arrive deux
+# fois les 27 et 29 decembre, sur du code par ailleurs correct.
+ARG MAVEN_RETRIES="-Daether.connector.http.retryHandler.count=6 \
+    -Daether.connector.http.retryHandler.serviceUnavailable=429,502,503,504 \
+    -Daether.connector.requestTimeout=120000"
 RUN mvn -B $MAVEN_RETRIES dependency:go-offline || echo "go-offline incomplete, continuing"
 COPY src ./src
 RUN mvn -B $MAVEN_RETRIES package -DskipTests

@@ -190,6 +190,36 @@ public class Membre implements PinHolder, LockableAccount, PasswordAccount {
         return detteSolidarite == null || detteSolidarite.signum() <= 0;
     }
 
+    /**
+     * Vrai quand le compte est désactivé (tâche T20) : sa dette de solidarité a atteint le seuil.
+     *
+     * <p>Désactivé, <b>jamais supprimé</b>. Le membre continue de se connecter et de voir son
+     * compte — c'est d'ailleurs sur son écran d'accueil qu'il apprend la situation. Il peut
+     * encore <b>payer</b>, puisque c'est ainsi qu'il en sortira ; il ne peut plus
+     * <b>demander</b>. Il est exclu du renflouement à l'ouverture d'un exercice, et les pénalités
+     * de retard continuent de courir sur ses emprunts en cours.</p>
+     */
+    @JsonIgnore
+    public boolean estDesactive() {
+        return ETAT_INACTIF.equals(etat);
+    }
+
+    /**
+     * Dette de solidarité à partir de laquelle le compte est désactivé (tâche T20).
+     *
+     * <p>Appliquée <b>dès que la dette l'atteint</b>, sans attendre la fin de l'exercice : elle
+     * ne peut l'atteindre qu'en s'accumulant, et attendre reviendrait à laisser demander un prêt
+     * à quelqu'un qui doit déjà un quart de million.</p>
+     *
+     * <p>La même valeur figure aussi dans la requête qui recalcule les états à l'ouverture d'un
+     * exercice ({@code MembreRepository}) : la changer suppose de la changer aux deux endroits.
+     * La rendre réglable en assemblée reste à décider.</p>
+     */
+    public static final BigDecimal SEUIL_DESACTIVATION = new BigDecimal("250000.00");
+
+    /** Valeur de {@code etat} pour un compte désactivé. */
+    public static final String ETAT_INACTIF = "Inactif";
+
     @PrePersist
     @PreUpdate
     public void mettreAJourEtat() {
@@ -197,8 +227,8 @@ public class Membre implements PinHolder, LockableAccount, PasswordAccount {
         if (dette == null) {
             dette = BigDecimal.ZERO;
         }
-        if (dette.compareTo(new BigDecimal("250000.00")) >= 0) {
-            this.etat = "Inactif";
+        if (dette.compareTo(SEUIL_DESACTIVATION) >= 0) {
+            this.etat = ETAT_INACTIF;
         } else if (dette.compareTo(BigDecimal.ZERO) > 0) {
             this.etat = "non a jour";
         } else {

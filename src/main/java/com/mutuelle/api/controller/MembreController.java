@@ -70,6 +70,18 @@ public class MembreController {
     }
 
     /**
+     * De quoi écrire au secrétaire général pour demander la réactivation de son compte (T20).
+     *
+     * <p>Il n'y a pas de messagerie dans l'application, et c'est un choix : l'application ouvre le
+     * logiciel de courrier du téléphone avec un objet et un texte déjà écrits, que la personne
+     * modifie si elle veut. Le membre lui-même ou le bureau peuvent l'obtenir.</p>
+     */
+    @GetMapping("/{id}/reactivation")
+    public ResponseEntity<Map<String, String>> messageDeReactivation(@PathVariable String id) {
+        return ResponseEntity.ok(membreService.messageDeReactivation(id));
+    }
+
+    /**
      * Mot de passe provisoire attribué par le secrétaire général (tâche T10).
      *
      * <p>Pour les membres dont l'adresse n'est pas vérifiée : ils ne peuvent recevoir aucun

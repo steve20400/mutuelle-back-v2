@@ -76,21 +76,21 @@ public class SortieController {
     @RequiresSecurityLevel(SecurityLevel.SENSITIVE_OPERATION)
     @PostMapping("/sorties/demande-pret")
     public ResponseEntity<?> demanderPret(@Valid @RequestBody DemandePretRequest request) {
-        Sortie sortie = sortieService.demanderPret(request.getMembreId(), request.getMontant());
+        Sortie sortie = sortieService.demanderPret(request.getMembreId(), request.getMontant(), request.choixDePaiement());
         return ResponseEntity.ok(sortie);
     }
 
     @RequiresSecurityLevel(SecurityLevel.SENSITIVE_OPERATION)
     @PostMapping("/sorties/demande-retrait")
     public ResponseEntity<?> demanderRetrait(@Valid @RequestBody DemandeRetraitRequest request) {
-        Sortie sortie = sortieService.demanderRetrait(request.getMembreId(), request.getMontant());
+        Sortie sortie = sortieService.demanderRetrait(request.getMembreId(), request.getMontant(), request.choixDePaiement());
         return ResponseEntity.ok(sortie);
     }
 
     @RequiresSecurityLevel(SecurityLevel.SENSITIVE_OPERATION)
     @PostMapping("/sorties/demande-aide")
     public ResponseEntity<?> demanderAide(@Valid @RequestBody DemandeAideRequest request) {
-        Sortie sortie = sortieService.demanderAide(request.getMembreId(), request.getTypeAide());
+        Sortie sortie = sortieService.demanderAide(request.getMembreId(), request.getTypeAide(), request.choixDePaiement());
         return ResponseEntity.ok(sortie);
     }
 

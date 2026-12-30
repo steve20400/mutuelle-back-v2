@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Versement {
+public class Versement implements OperationPayee {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -73,4 +73,22 @@ public class Versement {
      */
     @Column(name = "motif_refus", length = 300)
     private String motifRefus;
+
+    // --- Moyen de paiement (tâche T19) --------------------------------------
+
+    /**
+     * Comment l'argent passe : Mobile Money, ou espèces. Nul pour les opérations antérieures à
+     * la tâche T19 — on n'invente pas un choix que personne n'a fait.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "moyen_paiement", length = 20)
+    private MoyenPaiement moyenPaiement;
+
+    /**
+     * À qui les espèces sont remises : trésorier, secrétaire général, ou autre responsable
+     * désigné. N'a de sens qu'en espèces — en Mobile Money, l'argent ne passe par les mains de
+     * personne, et la base refuse d'ailleurs la combinaison.
+     */
+    @Column(name = "remis_a", length = 40)
+    private String remisA;
 }

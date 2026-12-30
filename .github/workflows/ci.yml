@@ -940,6 +940,80 @@ jobs:
             "$(curl -s -H "Authorization: Bearer $president" "$JOURNAL?taille=200" \
                | jq -r "[.lignes[] | select(.cibleId == \"$invit_id\" and .action == \"INVITATION_VALIDEE\")][0].action // empty")"
 
+          # --- Tache T19 : moyen de paiement choisi pour chaque operation ---
+          pin_t19=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H 'Content-Type: application/json' \
+            -d '{"pin":"1234"}' $API/api/auth/pin/verify | jq -r '.pinToken // empty')
+          epargne_t19() { # corps json
+            curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t19" \
+              -H 'Content-Type: application/json' -d "$1" $API/api/versements/epargne
+          }
+          # Especes : il faut dire A QUI. C'est precisement ce que personne ne pouvait dire
+          # jusqu'ici quand une somme manquait.
+          especes=$(epargne_t19 "{\"membreId\":\"$member_id\",\"montant\":1100,\"moyenPaiement\":\"ESPECES\",\"remisA\":\"Tresorier\"}")
+          check "especes : moyen enregistre" ESPECES "$(echo "$especes" | jq -r '.moyenPaiement')"
+          check "especes : destinataire enregistre" Tresorier "$(echo "$especes" | jq -r '.remisA')"
+          # Mobile Money : l'argent ne passe par les mains de personne.
+          momo=$(epargne_t19 "{\"membreId\":\"$member_id\",\"montant\":1200,\"moyenPaiement\":\"MOBILE_MONEY\"}")
+          check "mobile money : moyen enregistre" MOBILE_MONEY "$(echo "$momo" | jq -r '.moyenPaiement')"
+          check "mobile money : aucun destinataire" true "$(echo "$momo" | jq -r '.remisA == null')"
+          # Les deux a la fois n'a pas de sens, et les especes sans destinataire non plus.
+          check "mobile money avec destinataire refuse" PAYMENT_METHOD_INCONSISTENT \
+            "$(epargne_t19 "{\"membreId\":\"$member_id\",\"montant\":1300,\"moyenPaiement\":\"MOBILE_MONEY\",\"remisA\":\"Tresorier\"}" | jq -r '.code // empty')"
+          check "especes sans destinataire refuse" CASH_RECIPIENT_REQUIRED \
+            "$(epargne_t19 "{\"membreId\":\"$member_id\",\"montant\":1400,\"moyenPaiement\":\"ESPECES\"}" | jq -r '.code // empty')"
+          # Une version de l'application qui ne dit rien continue de fonctionner : l'operation
+          # est alors enregistree sans moyen precise, et on n'invente pas un choix.
+          sans_moyen=$(epargne_t19 "{\"membreId\":\"$member_id\",\"montant\":1500}")
+          check "sans moyen precise : la demande passe" true "$(echo "$sans_moyen" | jq -r '(.id | length) > 0')"
+          check "sans moyen precise : rien n'est invente" true "$(echo "$sans_moyen" | jq -r '.moyenPaiement == null')"
+          # Le membre retrouve le moyen dans son historique.
+          id_especes=$(echo "$especes" | jq -r '.id')
+          check "le moyen figure dans l'historique" ESPECES \
+            "$(curl -s -H "Authorization: Bearer $member_token" $API/api/versements/membre/$member_id \
+               | jq -r "[.[] | select(.id == \"$id_especes\")][0].moyenPaiement")"
+          # Une sortie aussi : le membre dit comment il veut etre paye.
+          retrait_t19=$(curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t19" \
+            -H 'Content-Type: application/json' \
+            -d "{\"membreId\":\"$member_id\",\"montant\":500,\"moyenPaiement\":\"MOBILE_MONEY\"}" \
+            $API/api/sorties/demande-retrait)
+          check "sortie : moyen enregistre" MOBILE_MONEY "$(echo "$retrait_t19" | jq -r '.moyenPaiement')"
+
+          # --- Tache T20 : compte desactive, jamais supprime ---
+          # Herve Kamga, du jeu d'essai, a 250 000 de dette de solidarite : son compte est
+          # desactive. Il doit pouvoir se connecter et PAYER, mais plus rien DEMANDER.
+          desactive=$(curl -s -H 'Content-Type: application/json' \
+            -d '{"login":"herve.kamga@mutuelle.test","password":"Test2026!"}' $API/api/auth/login-membre)
+          d_token=$(echo "$desactive" | jq -r '.token // empty')
+          d_id=$(echo "$desactive" | jq -r '.data.id')
+          check "desactive : il se connecte quand meme" true "$([ -n "$d_token" ] && echo true || echo false)"
+          check "desactive : son etat le dit" Inactif "$(echo "$desactive" | jq -r '.data.etat')"
+          # Les trois demandes sont refusees, et le motif est explicite : un refus pour
+          # solidarite non soldee ne dirait pas au membre dans quelle situation il est.
+          for route in demande-retrait demande-pret demande-aide; do
+            corps="{\"membreId\":\"$d_id\",\"montant\":1000,\"typeAide\":\"maladie\"}"
+            check "desactive : $route refuse" ACCOUNT_DEACTIVATED \
+              "$(curl -s -X POST -H "Authorization: Bearer $d_token" -H 'Content-Type: application/json' \
+                 -d "$corps" $API/api/sorties/$route | jq -r '.code // empty')"
+          done
+          # Mais il peut payer : c'est ainsi qu'il sortira de cette situation.
+          check "desactive : il peut encore verser" 201 \
+            "$(http_status -X POST -H "Authorization: Bearer $d_token" -H 'Content-Type: application/json' \
+               -d "{\"membreId\":\"$d_id\",\"montant\":1000}" $API/api/versements/solidarite)"
+          # De quoi ecrire au secretaire general : pas de messagerie dans l'application, le
+          # telephone ouvre son propre logiciel de courrier avec un texte deja ecrit.
+          reactivation=$(curl -s -H "Authorization: Bearer $d_token" $API/api/membres/$d_id/reactivation)
+          check "desactive : l'adresse du secretaire general" secretaire.general@mutuelle.test \
+            "$(echo "$reactivation" | jq -r '.destinataire')"
+          check "desactive : l'objet est pret" true "$(echo "$reactivation" | jq -r '(.objet | length) > 10')"
+          check "desactive : le texte est pret" true "$(echo "$reactivation" | jq -r '(.corps | length) > 50')"
+          check "desactive : le texte porte son nom" true "$(echo "$reactivation" | jq -r '.corps | contains("Kamga")')"
+          # Ce message ne regarde que lui : un autre membre ne le lit pas.
+          check "desactive : un autre membre ne lit pas son message" 403 \
+            "$(http_status -H "Authorization: Bearer $autre_token" $API/api/membres/$d_id/reactivation)"
+          # Jamais supprime : le compte est toujours la, avec son historique.
+          check "desactive : le compte existe toujours" 200 \
+            "$(http_status -H "Authorization: Bearer $sg_token" $API/api/membres/$d_id)"
+
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }
 

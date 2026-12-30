@@ -56,7 +56,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-71 codes.
+74 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
@@ -124,6 +124,9 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `TOO_MANY_INVITATIONS` | 400 | Trop d'adresses à la fois : {max} au maximum. Envoyez-les en plusieurs fois. |
 | `INVITATION_NOT_USABLE` | 409 | Ce lien d'inscription n'est plus utilisable : il a déjà servi, ou il a plus de sept jours. Demandez-en un nouveau au secrétaire général. |
 | `INVITATION_NOT_FOUND` | 404 | Cette invitation n'existe pas. |
+| `PAYMENT_METHOD_INCONSISTENT` | 400 | Mobile Money et remise en espèces à la fois : choisissez l'un ou l'autre. |
+| `CASH_RECIPIENT_REQUIRED` | 400 | Dites à qui vous remettez l'argent : au trésorier, au secrétaire général, ou à un autre responsable. |
+| `ACCOUNT_DEACTIVATED` | 409 | Votre compte est désactivé : votre dette de solidarité a atteint le plafond. Vous pouvez encore verser pour la réduire, mais plus faire de demande. Écrivez au secrétaire général pour la réactivation. |
 | `POSITION_VACANT` | 404 | Aucun membre n'occupe ce poste. |
 | `ROUTE_NOT_FOUND` | 404 | Cette page n'existe pas. |
 | `VALIDATION_FAILED` | 400 | Certains champs sont incorrects. Corrigez-les puis recommencez. |

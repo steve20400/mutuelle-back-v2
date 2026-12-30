@@ -84,6 +84,13 @@ public class SortieService {
     public EligibilityResponse verifierEligibiliteAide(String membreId) {
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        // Compte désactivé (tâche T20) : comme pour le prêt, le refus est dit avant tout autre
+        // motif. Sans cela, la demande échouerait ici pour solidarité non soldée — vrai, mais
+        // le membre chercherait à verser sa solidarité sans comprendre que son compte est
+        // désactivé.
+        if (membre.estDesactive()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DEACTIVATED);
+        }
 
         boolean isInscriptionPayee = membre.getInscriptionPayee() != null && membre.getInscriptionPayee();
         boolean isSolidaritePayee = membre.getSolidaritePayee() != null && membre.getSolidaritePayee();
@@ -138,7 +145,7 @@ public class SortieService {
     }
 
     @Transactional
-    public Sortie demanderAide(String membreId, String typeAide) {
+    public Sortie demanderAide(String membreId, String typeAide, ChoixDePaiement choix) {
         currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         EligibilityResponse eligibility = verifierEligibiliteAide(membreId);
@@ -166,6 +173,10 @@ public class SortieService {
                 .raison("aide_" + typeAide)
                 .statut(StatutSortie.en_attente_secretaire_general)
                 .build();
+        // Le moyen de paiement choisi, enregistre avec l'operation (tache T19) : le jour ou
+        // une somme manque, il faut pouvoir dire par ou l'argent devait passer.
+        choix.appliquerA(sortie);
+
 
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - CRÉATION] Nouvelle demande d'aide créée pour le membre {} (type: {}, montant: {}). Statut initial: {}",
@@ -184,6 +195,12 @@ public class SortieService {
     public EligibilityResponse verifierEligibilitePret(String membreId) {
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        // Compte désactivé (tâche T20) : il peut encore PAYER — c'est ainsi qu'il en sortira —
+        // mais plus rien DEMANDER. Dit explicitement, et non masqué derrière le refus pour
+        // solidarité non soldée : le membre doit savoir dans quelle situation il est.
+        if (membre.estDesactive()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DEACTIVATED);
+        }
 
         ParametresGeneraux parametres = parametresGenerauxService.getParametres();
         Integer facteurEmprunt = parametres.getFacteurEmprunt();
@@ -240,9 +257,19 @@ public class SortieService {
     }
 
     @Transactional
-    public Sortie demanderPret(String membreId, BigDecimal montant) {
+    public Sortie demanderPret(String membreId, BigDecimal montant, ChoixDePaiement choix) {
         currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
+
+        // Compte désactivé (tâche T20) : dit avant tout le reste. Un compte désactivé échouerait
+        // de toute façon sur l'éligibilité — sa solidarité n'est pas soldée — mais le message
+        // parlerait de solidarité et non de la situation réelle du compte.
+        if (membreRepository.findById(membreId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND))
+                .estDesactive()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DEACTIVATED);
+        }
+
         EligibilityResponse eligibility = verifierEligibilitePret(membreId);
         if (!eligibility.isEligible()) {
             throw new BusinessException(ErrorCode.LOAN_NOT_ELIGIBLE, "reason", eligibility.getMessage());
@@ -277,6 +304,10 @@ public class SortieService {
                 .raison("pret")
                 .statut(StatutSortie.en_attente_secretaire_general)
                 .build();
+        // Le moyen de paiement choisi, enregistre avec l'operation (tache T19) : le jour ou
+        // une somme manque, il faut pouvoir dire par ou l'argent devait passer.
+        choix.appliquerA(sortie);
+
 
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - CRÉATION PRÊT] Nouvelle demande de prêt créée pour le membre {} (montant: {}). Statut initial: {}",
@@ -293,11 +324,17 @@ public class SortieService {
     }
 
     @Transactional
-    public Sortie demanderRetrait(String membreId, BigDecimal montant) {
+    public Sortie demanderRetrait(String membreId, BigDecimal montant, ChoixDePaiement choix) {
         currentAccount.requireSelfOrBoard(membreId);
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        // Compte désactivé (tâche T20) : il peut encore PAYER — c'est ainsi qu'il en sortira —
+        // mais plus rien DEMANDER. Dit explicitement, et non masqué derrière le refus pour
+        // solidarité non soldée : le membre doit savoir dans quelle situation il est.
+        if (membre.estDesactive()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DEACTIVATED);
+        }
 
         BigDecimal epargneActuelle = membre.getEpargne() != null ? membre.getEpargne() : BigDecimal.ZERO;
 
@@ -321,6 +358,10 @@ public class SortieService {
                 .raison("retrait")
                 .statut(StatutSortie.en_attente_secretaire_general)
                 .build();
+        // Le moyen de paiement choisi, enregistre avec l'operation (tache T19) : le jour ou
+        // une somme manque, il faut pouvoir dire par ou l'argent devait passer.
+        choix.appliquerA(sortie);
+
 
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - CRÉATION RETRAIT] Nouvelle demande de retrait créée pour le membre {} (montant: {}). Statut initial: {}",

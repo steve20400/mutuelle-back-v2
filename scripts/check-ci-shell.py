@@ -40,6 +40,29 @@ def fragments_de_journal(workflow_texte: str) -> list[str]:
     return fautes
 
 
+def fonctions_absentes(script: str) -> list[str]:
+    """Signale l'appel d'une fonction shell qui n'est pas definie dans la meme etape.
+
+    Chaque etape du workflow est un script independant : les fonctions d'aide — « check »,
+    « http_status », « connexion » — sont redefinies dans chacune. Reprendre une ligne d'une
+    etape dans une autre y appelle donc une fonction qui n'existe pas, et bash ne s'en plaint
+    qu'a l'execution, par un « command not found » place au milieu de centaines de lignes de
+    journal. « bash -n » ne voit rien : la syntaxe est correcte. C'est arrive avec « connexion »
+    repris dans l'etape de securite, apres dix minutes de compilation et de verifications.
+    """
+    definies = set(re.findall(r"^\s*([a-z_][a-z0-9_]*)\(\)\s*\{", script, re.MULTILINE))
+    appelees = set(re.findall(r"\$\(\s*([a-z_][a-z0-9_]*)\s", script))
+    # Mots reserves de bash : « $(for … ; done) » n'appelle aucune fonction.
+    mots_cles = {"for", "while", "until", "if", "case", "do", "then", "else", "elif",
+                 "select", "function", "time", "coproc", "in", "esac", "fi", "done"}
+    connues = {"curl", "echo", "jq", "grep", "sed", "awk", "cat", "date", "head", "tail", "wc",
+               "tr", "cut", "sort", "uniq", "basename", "dirname", "printf", "python3", "docker",
+               "mysql", "psql", "git", "find", "ls", "xargs", "timeout", "sleep", "mktemp", "id",
+               "nproc", "command", "test", "tee", "mvn", "java", "npm", "node", "bash", "sh",
+               "kill", "pgrep", "ps", "env", "seq", "openssl", "base64", "gh"}
+    return [f"  « {f} » est appelee mais n'est definie nulle part dans cette etape"
+            for f in sorted(appelees - definies - connues - mots_cles)]
+
 def main() -> int:
     chemin = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".github/workflows/ci.yml")
     workflow = yaml.safe_load(chemin.read_text(encoding="utf-8"))
@@ -64,9 +87,12 @@ def main() -> int:
             if resultat.returncode != 0:
                 fautes.append(f"  {nom_job} / {nom}\n"
                               + "\n".join("    " + l for l in resultat.stderr.strip().splitlines()))
+            absentes = fonctions_absentes(script)
+            if absentes:
+                fautes.append(f"  {nom_job} / {nom}\n" + "\n".join("  " + l for l in absentes))
 
     if fautes:
-        print(f"Faute de syntaxe shell dans {len(fautes)} etape(s) de {chemin} :", file=sys.stderr)
+        print(f"Faute dans {len(fautes)} etape(s) de {chemin} :", file=sys.stderr)
         print("\n".join(fautes), file=sys.stderr)
         return 1
     accents = fragments_de_journal(chemin.read_text(encoding="utf-8"))
@@ -75,7 +101,8 @@ def main() -> int:
         print("\n".join(accents), file=sys.stderr)
         return 1
 
-    print(f"{verifies} scripts shell du workflow : syntaxe correcte, fragments de journal coherents")
+    print(f"{verifies} scripts shell du workflow : syntaxe correcte, fonctions definies, "
+          f"fragments de journal coherents")
     return 0
 
 

@@ -59,7 +59,7 @@ public class VersementService {
     @Autowired
     private AuditService journal;
 
-    public Versement demanderInscription(String membreId, BigDecimal montant) {
+    public Versement demanderInscription(String membreId, BigDecimal montant, ChoixDePaiement choix) {
         currentAccount.requireSelfOrBoard(membreId);
         // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
         // en plus le code reçu par courriel (tâche T11) : c'est la somme qui fait le dégât,
@@ -89,6 +89,10 @@ public class VersementService {
                 .statut(StatutVersement.en_attente)
                 .description("Paiement de l'inscription")
                 .build();
+        // Le moyen de paiement choisi, enregistre avec l'operation (tache T19) : le jour ou
+        // une somme manque, il faut pouvoir dire par ou l'argent devait passer.
+        choix.appliquerA(versement);
+
 
         Versement saved = versementRepository.save(versement);
 
@@ -105,7 +109,7 @@ public class VersementService {
         return saved;
     }
 
-    public Versement demanderSolidarite(String membreId, BigDecimal montant) {
+    public Versement demanderSolidarite(String membreId, BigDecimal montant, ChoixDePaiement choix) {
         currentAccount.requireSelfOrBoard(membreId);
         // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
         // en plus le code reçu par courriel (tâche T11) : c'est la somme qui fait le dégât,
@@ -136,6 +140,10 @@ public class VersementService {
                 .statut(StatutVersement.en_attente)
                 .description("Paiement de la solidarité")
                 .build();
+        // Le moyen de paiement choisi, enregistre avec l'operation (tache T19) : le jour ou
+        // une somme manque, il faut pouvoir dire par ou l'argent devait passer.
+        choix.appliquerA(versement);
+
 
         Versement saved = versementRepository.save(versement);
 
@@ -152,7 +160,7 @@ public class VersementService {
         return saved;
     }
 
-    public Versement demanderEpargne(String membreId, BigDecimal montant) {
+    public Versement demanderEpargne(String membreId, BigDecimal montant, ChoixDePaiement choix) {
         currentAccount.requireSelfOrBoard(membreId);
         // Au-dessus du seuil réglé en assemblée, l'opération devient sensible et réclame
         // en plus le code reçu par courriel (tâche T11) : c'est la somme qui fait le dégât,
@@ -175,6 +183,10 @@ public class VersementService {
                 .statut(StatutVersement.en_attente)
                 .description("Versement d'épargne")
                 .build();
+        // Le moyen de paiement choisi, enregistre avec l'operation (tache T19) : le jour ou
+        // une somme manque, il faut pouvoir dire par ou l'argent devait passer.
+        choix.appliquerA(versement);
+
 
         Versement saved = versementRepository.save(versement);
 
