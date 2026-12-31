@@ -1076,6 +1076,37 @@ jobs:
           check "paiement : demande journalisee faute de cle" true \
             "$([ "$(grep -c 'PAIEMENT - SANS CLE' security.log || true)" -ge 1 ] && echo true || echo false)"
 
+          # --- Reglages en assemblee : bornes de montant (T6) et seuil de desactivation (T20) ---
+          # Les huit bornes etaient bien en base, mais la route ne les recopiait pas : pour les
+          # changer il fallait toucher la base directement, ce qui vidait la tache T6 de son objet.
+          parametres=$(curl -s -H "Authorization: Bearer $sg_token" $API/api/parametres)
+          check "parametres : le seuil de desactivation est publie" true \
+            "$(echo "$parametres" | jq -r '.seuilDesactivation != null')"
+          # Reserve au secretaire general par SecurityConfig : c'est lui qui applique les
+          # decisions d'assemblee. Le president, lui, les retrouve au journal.
+          regler() { # corps json partiel, fusionne avec les parametres courants
+            echo "$parametres" | jq -c ". + $1" | curl -s -X PUT -H "Authorization: Bearer $sg_token" \
+              -H 'Content-Type: application/json' -d @- $API/api/parametres
+          }
+          apres=$(regler '{"montantMinEpargne":750,"montantMaxEpargne":4000000,"seuilDesactivation":300000}')
+          check "parametres : borne minimale modifiee" 750 "$(echo "$apres" | jq -r '.montantMinEpargne | floor')"
+          check "parametres : borne maximale modifiee" 4000000 "$(echo "$apres" | jq -r '.montantMaxEpargne | floor')"
+          check "parametres : seuil de desactivation modifie" 300000 "$(echo "$apres" | jq -r '.seuilDesactivation | floor')"
+          # La borne nouvellement reglee doit s'appliquer tout de suite, sinon elle ne sert a rien.
+          check "la nouvelle borne minimale s'applique" AMOUNT_TOO_LOW \
+            "$(curl -s -X POST -H "Authorization: Bearer $member_token" -H "X-Pin-Token: $pin_t19" \
+               -H 'Content-Type: application/json' \
+               -d "{\"membreId\":\"$member_id\",\"montant\":600}" $API/api/versements/epargne | jq -r '.code // empty')"
+          # Un maximum sous son minimum rendrait tout un type de demande impossible.
+          check "maximum sous le minimum refuse" AMOUNT_RANGE_INVALID \
+            "$(regler '{"montantMinEpargne":5000,"montantMaxEpargne":1000}' | jq -r '.code // empty')"
+          # Le journal du president doit porter le changement, avec l'avant et l'apres.
+          check "le changement de borne figure au journal" true \
+            "$(curl -s -H "Authorization: Bearer $president" "$API/api/journal?action=PARAMETRES_MODIFIES" \
+               | grep -c montantMinEpargne | sed 's/^0$/false/;s/^[1-9].*/true/')"
+          # Remis comme avant, pour ne pas depayser les verifications suivantes.
+          regler '{"montantMinEpargne":500,"montantMaxEpargne":5000000,"seuilDesactivation":250000}' > /dev/null
+
           { echo "## Tests de securite (jeton obligatoire)"; echo; cat security.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) de securite en echec"; grep -E "ERROR|Exception" security.log | head -20; exit 1; }
 
@@ -1185,6 +1216,9 @@ jobs:
           SECURITY_JWT_REQUIRED: "true"
           SECURITY_PIN_REQUIRED: "true"
           SECURITY_OTP_REQUIRED: "true"
+          # Mot de passe provisoire tire au sort (T10) : eteint en production tant que
+          # l'application lit sa propre constante, donc c'est ICI qu'on l'exerce.
+          SECURITY_TEMPORARY_PASSWORD_RANDOM: "true"
           SECURITY_RATE_LIMIT_ENABLED: "false"
           # Pour psql : les recus portent un jeton que l'API ne renvoie jamais, et qui
           # n'existe que dans le courriel. Le parcours de contestation se verifie donc en
@@ -1380,6 +1414,29 @@ jobs:
             "$(http_status -X POST -H "Authorization: Bearer $t_token" $API/api/membres/$s_id/debloquer)"
           check "connexion de nouveau possible" true \
             "$(connexion 'sandrine.abega@mutuelle.test' 'Test2026!' $API/api/auth/login-membre | jq -r '(.token | length) > 0')"
+
+          # --- Mot de passe provisoire tire au sort (tache T10) ---
+          # Cette etape tourne avec le reglage ALLUME. En production il est eteint tant que
+          # l'application affiche sa propre constante : l'allumer avant elle rendrait tout
+          # nouveau compte inaccessible.
+          nouveau=$(curl -s -X POST -H "Authorization: Bearer $sg_token" -H "X-Pin-Token: $sg_pin" \
+            -H 'Content-Type: application/json' \
+            -d '{"nom":"Essai","prenom":"Provisoire","couriel":"provisoire@ci.test","telephone":"699887766"}' \
+            $API/api/membres)
+          mdp=$(echo "$nouveau" | jq -r '.motDePasseProvisoire // empty')
+          check "provisoire : la reponse porte le mot de passe" true \
+            "$([ -n "$mdp" ] && echo true || echo false)"
+          check "provisoire : ce n'est plus le mot de passe commun" true \
+            "$([ "$mdp" != "MonMot2Passe!" ] && echo true || echo false)"
+          check "provisoire : le membre doit le changer" true \
+            "$(echo "$nouveau" | jq -r '.doitChangerMotDePasse')"
+          # Il doit evidemment ouvrir le compte, sinon le secretaire general transmet un mot de
+          # passe inutile — c'est tout le risque de ce changement.
+          check "provisoire : il ouvre bien le compte" 200 \
+            "$(http_status -X POST -H 'Content-Type: application/json' \
+               -d "{\"login\":\"provisoire@ci.test\",\"password\":\"$mdp\"}" $API/api/auth/login-membre)"
+          # Il ouvre un compte tant qu'il n'est pas change : il n'a rien a faire dans les journaux.
+          check "provisoire : absent des journaux" 0 "$(grep -cF "$mdp" otp.log || true)"
 
           { echo "## Niveaux de securite des transactions"; echo; cat otp.md; } >> "$GITHUB_STEP_SUMMARY"
           [ "$failures" -eq 0 ] || { echo "::error::$failures verification(s) en echec"; grep -E "ERROR|Exception" otp.log | head -20; exit 1; }

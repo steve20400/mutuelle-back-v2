@@ -32,19 +32,25 @@ public interface MembreRepository extends JpaRepository<Membre, String> {
             """)
     void appliquerPartInscriptionOuvertureExercice(@Param("partInscription") BigDecimal partInscription);
 
-    /** Recalcule état et drapeaux de paiement à partir des dettes courantes. */
+    /**
+     * Recalcule état et drapeaux de paiement à partir des dettes courantes.
+     *
+     * <p>Le seuil de désactivation est <b>passé en paramètre</b> et non écrit dans la requête : il
+     * se règle en assemblée (migration V37), et le laisser ici en dur obligerait à le changer à
+     * deux endroits — c'était le cas, et personne ne pouvait dire lequel s'appliquait.</p>
+     */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
             UPDATE Membre m SET
                 m.solidaritePayee = CASE WHEN m.detteSolidarite > 0 THEN false ELSE m.solidaritePayee END,
                 m.inscriptionPayee = CASE WHEN m.detteInscription > 0 THEN false ELSE m.inscriptionPayee END,
                 m.etat = CASE
-                    WHEN m.detteSolidarite >= 250000 THEN 'Inactif'
+                    WHEN m.detteSolidarite >= :seuilDesactivation THEN 'Inactif'
                     WHEN m.detteSolidarite > 0 THEN 'non a jour'
                     ELSE 'a jour'
                 END
             """)
-    void recalculerEtatApresOuvertureExercice();
+    void recalculerEtatApresOuvertureExercice(@Param("seuilDesactivation") BigDecimal seuilDesactivation);
 
     /**
      * Version du jeton en vigueur, lue seule (tâche T10). Le filtre qui refuse les jetons

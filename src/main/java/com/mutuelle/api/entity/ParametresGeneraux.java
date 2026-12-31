@@ -187,6 +187,22 @@ public class ParametresGeneraux {
     @Builder.Default
     private BigDecimal seuilOperationSensible = new BigDecimal("100000.00");
 
+    /**
+     * Dette de solidarité à partir de laquelle le compte d'un membre est désactivé (tâche T20).
+     *
+     * <p>Désactivé, <b>jamais supprimé</b> : il se connecte toujours et peut encore payer — c'est
+     * ainsi qu'il en sortira — mais ne peut plus rien demander, il est exclu du renflouement, et
+     * les pénalités continuent de courir.</p>
+     *
+     * <p>Ce montant était écrit à deux endroits du programme. C'est une règle de la mutuelle, pas
+     * une constante technique : elle se décide en assemblée, comme les bornes de la tâche T6 et le
+     * seuil des opérations sensibles ci-dessus. D'où sa place ici.</p>
+     */
+    @DecimalMin(value = "0.01", message = "Le seuil de désactivation doit être strictement positif")
+    @Column(name = "seuil_desactivation", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal seuilDesactivation = new BigDecimal("250000.00");
+
     @Column(name = "singleton_guard", nullable = false, unique = true)
     @Builder.Default
     private Byte singletonGuard = 1;
