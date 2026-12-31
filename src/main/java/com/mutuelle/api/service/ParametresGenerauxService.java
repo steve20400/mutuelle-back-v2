@@ -161,8 +161,9 @@ public class ParametresGenerauxService {
 
     private static void exigerOrdre(String quoi, BigDecimal minimum, BigDecimal maximum) {
         if (minimum != null && maximum != null && maximum.compareTo(minimum) < 0) {
+            // La forme a trois paires n'existe pas : BusinessException s'arrete a deux.
             throw new BusinessException(ErrorCode.AMOUNT_RANGE_INVALID,
-                    "operation", quoi, "minimum", minimum, "maximum", maximum);
+                    Map.of("operation", quoi, "minimum", minimum, "maximum", maximum));
         }
     }
 
