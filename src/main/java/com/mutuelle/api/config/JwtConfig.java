@@ -27,7 +27,8 @@ import java.util.List;
 @Configuration
 @EnableConfigurationProperties({JwtProperties.class, PinProperties.class, CaptchaProperties.class,
         RateLimitProperties.class, PushProperties.class, MailProperties.class, OtpProperties.class, AppProperties.class,
-        AssistantProperties.class, MobileMoneyProperties.class})
+        AssistantProperties.class, MobileMoneyProperties.class,
+        TemporaryPasswordProperties.class})
 @Slf4j
 public class JwtConfig {
 

@@ -182,6 +182,9 @@ public enum ErrorCode {
     /** Paiement en espèces sans dire à qui : c'est précisément ce qu'il faut savoir. */
     CASH_RECIPIENT_REQUIRED(HttpStatus.BAD_REQUEST),
 
+    /** Un maximum passé sous son minimum : tout un type de demande deviendrait impossible. */
+    AMOUNT_RANGE_INVALID(HttpStatus.BAD_REQUEST),
+
     // --- Paiement par un opérateur (tâche T16) -------------------------------
     /** Le moyen de paiement de cette opération n'est pas Mobile Money : rien à demander. */
     PAYMENT_NOT_MOBILE_MONEY(HttpStatus.BAD_REQUEST),

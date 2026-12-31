@@ -56,7 +56,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 
 ## Le catalogue
 
-80 codes.
+81 codes.
 
 | `code` | HTTP | Message français |
 |---|---|---|
@@ -126,6 +126,7 @@ en ajoutant `messages_en.properties` à côté, sans toucher au code.
 | `INVITATION_NOT_FOUND` | 404 | Cette invitation n'existe pas. |
 | `PAYMENT_METHOD_INCONSISTENT` | 400 | Mobile Money et remise en espèces à la fois : choisissez l'un ou l'autre. |
 | `CASH_RECIPIENT_REQUIRED` | 400 | Dites à qui vous remettez l'argent : au trésorier, au secrétaire général, ou à un autre responsable. |
+| `AMOUNT_RANGE_INVALID` | 400 | Le maximum ne peut pas être inférieur au minimum : plus aucune demande de ce type ne serait possible. |
 | `PAYMENT_NOT_MOBILE_MONEY` | 400 | Cette opération n'est pas réglée par Mobile Money : il n'y a rien à demander à l'opérateur. |
 | `PAYMENT_ALREADY_RUNNING` | 409 | Un paiement est déjà en cours pour cette opération. Attendez sa réponse plutôt que d'en lancer un second : vous risqueriez d'être débité deux fois. |
 | `OPERATOR_PAYMENT_NOT_FOUND` | 404 | Ce paiement est introuvable. |

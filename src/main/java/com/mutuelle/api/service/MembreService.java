@@ -2,6 +2,7 @@ package com.mutuelle.api.service;
 
 import com.mutuelle.api.repository.PosteRepository;
 import com.mutuelle.api.error.Messages;
+import com.mutuelle.api.config.TemporaryPasswordProperties;
 import com.mutuelle.api.entity.IntitulePoste;
 import com.mutuelle.api.dto.CreateMembreRequest;
 import com.mutuelle.api.dto.ReplenishmentShares;
@@ -70,6 +71,9 @@ public class MembreService {
 
     @Autowired
     private Messages messages;
+
+    @Autowired
+    private TemporaryPasswordProperties motDePasseProvisoire;
 
     public List<Membre> getAllMembres() {
         return membreRepository.findAll();
@@ -199,25 +203,35 @@ public class MembreService {
                 .detteSolidarite(solidarityDebt)
                 .build();
 
-        // Mot de passe provisoire commun, que l'application affiche au secrétaire général.
-        // Il ne protège rien : il est le même pour tout le monde et publié dans le code de
-        // l'application mobile. Le membre doit le remplacer à sa première connexion, ce que
-        // « doitChangerMotDePasse » dit à l'application (tâche T10) ; tant qu'il ne l'a pas
-        // fait, n'importe qui connaissant son adresse peut entrer dans son compte.
-        // La fiche T10 propose de le remplacer par un mot de passe provisoire tiré au sort,
-        // comme le fait déjà /membres/{id}/reinitialiser-mot-de-passe.
-        membre.setMotDePasse(passwordService.encode(MOT_DE_PASSE_PROVISOIRE));
+        // Mot de passe provisoire. Tire au sort quand le reglage est allume, commun sinon.
+        //
+        // Le mot de passe commun ne protege rien : il est le meme pour tout le monde et publie
+        // dans le code de l'application mobile, qui l'affiche au secretaire general depuis sa
+        // propre constante. C'est pour cela que le tirage au sort est livre ETEINT : l'allumer
+        // avant que l'application ne lise le mot de passe de la reponse rendrait tout nouveau
+        // compte inaccessible — le secretaire general transmettrait un mot de passe qui n'est
+        // plus celui du compte.
+        //
+        // La reponse porte le mot de passe dans les DEUX cas : c'est ce qui permet a
+        // l'application de passer a la reponse des maintenant, sous l'un ou l'autre reglage.
+        String provisoire = motDePasseProvisoire.random()
+                ? passwordChangeService.engendrerUnMotDePasseProvisoire(membre)
+                : MOT_DE_PASSE_PROVISOIRE;
+        membre.setMotDePasse(passwordService.encode(provisoire));
         membre.setDoitChangerMotDePasse(true);
 
         Membre saved = membreRepository.save(membre);
 
-        // Le mot de passe n'est plus écrit dans les journaux : il y restait lisible par qui
+        // Le mot de passe n'est jamais écrit dans les journaux : il y resterait lisible par qui
         // accède à l'hébergement, alors qu'il ouvre un compte tant qu'il n'a pas été changé.
-        log.info("[SG - Enregistrement Membre] Compte cree pour {} avec le mot de passe provisoire commun",
-                request.getCouriel());
+        log.info("[SG - Enregistrement Membre] Compte cree pour {} avec un mot de passe provisoire {}",
+                request.getCouriel(), motDePasseProvisoire.random() ? "tire au sort" : "commun");
         // Journal des operations (tache T13).
         journal.record(ActionJournal.MEMBRE_CREE, "membre", saved.getId(), saved.getId());
 
+        // Rendu une seule fois, sur cette réponse : c'est par là que le secrétaire général
+        // l'apprend. Le champ est transitoire, donc rien n'en est conservé.
+        saved.setMotDePasseProvisoire(provisoire);
         return saved;
     }
 

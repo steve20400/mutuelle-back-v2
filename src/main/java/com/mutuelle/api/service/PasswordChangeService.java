@@ -330,7 +330,14 @@ public class PasswordChangeService {
      * dicte sans erreur. Il est réengendré dans le cas improbable où le hasard y placerait un
      * fragment du nom du membre, que la règle des mots de passe refuse.
      */
-    private String engendrerUnMotDePasseProvisoire(Membre membre) {
+    /**
+     * Tire au sort un mot de passe provisoire acceptable pour ce compte.
+     *
+     * <p>Rendu public pour la création d'un membre (tâche T10) : jusqu'ici, seule la
+     * réinitialisation par le bureau en tirait un, et la création posait le même mot de passe pour
+     * tout le monde — publié qui plus est dans le code de l'application mobile.</p>
+     */
+    public String engendrerUnMotDePasseProvisoire(Membre membre) {
         for (int essai = 0; essai < 5; essai++) {
             StringBuilder mot = new StringBuilder(LONGUEUR_PROVISOIRE + 2);
             for (int i = 0; i < LONGUEUR_PROVISOIRE; i++) {

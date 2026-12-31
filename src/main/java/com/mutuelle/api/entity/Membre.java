@@ -1,6 +1,7 @@
 package com.mutuelle.api.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
@@ -173,6 +174,17 @@ public class Membre implements PinHolder, LockableAccount, PasswordAccount {
     @Builder.Default
     private String etat = "a jour";
 
+    /**
+     * Mot de passe provisoire, rendu <b>une seule fois</b> à la création du compte (tâche T10).
+     *
+     * <p>Jamais enregistré : seule son empreinte l'est, comme tout mot de passe. Il n'est posé que
+     * sur la réponse de la création, pour que le secrétaire général puisse le transmettre — partout
+     * ailleurs il est absent de la réponse, et non pas nul.</p>
+     */
+    @Transient
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String motDePasseProvisoire;
+
     @CreationTimestamp
     @Column(name = "date_creation", nullable = false, updatable = false)
     private LocalDateTime dateCreation;
@@ -211,11 +223,13 @@ public class Membre implements PinHolder, LockableAccount, PasswordAccount {
      * ne peut l'atteindre qu'en s'accumulant, et attendre reviendrait à laisser demander un prêt
      * à quelqu'un qui doit déjà un quart de million.</p>
      *
-     * <p>La même valeur figure aussi dans la requête qui recalcule les états à l'ouverture d'un
-     * exercice ({@code MembreRepository}) : la changer suppose de la changer aux deux endroits.
-     * La rendre réglable en assemblée reste à décider.</p>
+     * <p>Le montant se règle désormais <b>en assemblée</b> : il est dans les paramètres généraux,
+     * et {@link SeuilDesactivation} le rend lisible depuis ce rappel JPA, qui ne peut recevoir
+     * aucun service par injection.</p>
      */
-    public static final BigDecimal SEUIL_DESACTIVATION = new BigDecimal("250000.00");
+    public static BigDecimal seuilDesactivation() {
+        return SeuilDesactivation.valeur();
+    }
 
     /** Valeur de {@code etat} pour un compte désactivé. */
     public static final String ETAT_INACTIF = "Inactif";
@@ -227,7 +241,7 @@ public class Membre implements PinHolder, LockableAccount, PasswordAccount {
         if (dette == null) {
             dette = BigDecimal.ZERO;
         }
-        if (dette.compareTo(SEUIL_DESACTIVATION) >= 0) {
+        if (dette.compareTo(seuilDesactivation()) >= 0) {
             this.etat = ETAT_INACTIF;
         } else if (dette.compareTo(BigDecimal.ZERO) > 0) {
             this.etat = "non a jour";

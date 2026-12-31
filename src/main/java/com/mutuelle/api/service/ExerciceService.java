@@ -137,7 +137,9 @@ public class ExerciceService {
         if (partInscription.compareTo(BigDecimal.ZERO) > 0) {
             membreRepository.appliquerPartInscriptionOuvertureExercice(partInscription);
         }
-        membreRepository.recalculerEtatApresOuvertureExercice();
+        // Le seuil de desactivation vient des parametres depuis la migration V37 : il se
+        // regle en assemblee, comme les autres montants.
+        membreRepository.recalculerEtatApresOuvertureExercice(parametres.getSeuilDesactivation());
 
         Exercice exercice = Exercice.builder()
                 .id(UUID.randomUUID().toString())
